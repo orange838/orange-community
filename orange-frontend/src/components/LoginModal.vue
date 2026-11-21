@@ -531,7 +531,12 @@ const sendCode = async () => {
     const result = await response.json()
 
     if (response.ok) {
-      showToast('验证码已发送，请查收邮箱！', 'success')
+      showToast(
+        resetMode.value
+          ? '如果邮箱已注册，验证码会发送到邮箱；请检查收件箱和垃圾邮件。'
+          : '验证码已发送，请查收邮箱！',
+        'success'
+      )
       countdown.value = 60
       timer = setInterval(() => {
         countdown.value--

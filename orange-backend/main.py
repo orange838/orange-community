@@ -510,8 +510,8 @@ def find_referral_by_code(conn: sqlite3.Connection, code: str):
         (code,),
     ).fetchone()
 
-def validate_code(conn: sqlite3.Connection, email: str, code: str):
-    row = conn.execute(
+def validate_code(cursor: sqlite3.Cursor, email: str, code: str):
+    row = cursor.execute(
         "SELECT id, code, attempts FROM codes WHERE email=? AND is_used=0 AND expires_at>? "
         "ORDER BY id DESC LIMIT 1",
         (email, utc_now()),
@@ -519,12 +519,12 @@ def validate_code(conn: sqlite3.Connection, email: str, code: str):
     if not row or int(row[2] or 0) >= CODE_MAX_ATTEMPTS:
         return None
     if row[1] != code:
-        conn.execute(
+        cursor.execute(
             "UPDATE codes SET attempts=COALESCE(attempts, 0)+1 "
             "WHERE id=? AND is_used=0 AND expires_at>? AND COALESCE(attempts, 0) < ?",
             (row[0], utc_now(), CODE_MAX_ATTEMPTS),
         )
-        conn.commit()
+        cursor.connection.commit()
         return None
     return row
 
@@ -816,14 +816,10 @@ async def reset_password(request: Request):
     conn = sqlite3.connect(DATABASE)
     c = conn.cursor()
     user = c.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
-    if not user:
-        conn.close()
-        return JSONResponse({"error": "该邮箱尚未注册"}, status_code=404)
-
     row = validate_code(c, email, code)
-    if not row:
+    if not row or not user:
         conn.close()
-        return JSONResponse({"error": "验证码错误或已过期"}, status_code=400)
+        return JSONResponse({"error": "邮箱或验证码错误或已过期"}, status_code=400)
 
     c.execute("UPDATE codes SET is_used=1 WHERE id=?", (row[0],))
     c.execute("UPDATE users SET password=? WHERE id=?", (hash_password(new_password), user[0]))
@@ -848,13 +844,7 @@ async def send_code(request: Request):
         if not _exists:
             return JSONResponse({"error": "该邮箱尚未注册"}, status_code=404)
 
-    # 重置密码：邮箱必须已注册
-    if code_type == "reset":
-        _conn = sqlite3.connect(DATABASE)
-        _exists = _conn.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
-        _conn.close()
-        if not _exists:
-            return JSONResponse({"error": "该邮箱尚未注册"}, status_code=404)
+    reset_code_message = "如果邮箱已注册，验证码将发送到邮箱；请检查收件箱和垃圾邮件。"
 
     conn = sqlite3.connect(DATABASE)
     c = conn.cursor()
@@ -867,12 +857,20 @@ async def send_code(request: Request):
             last_ts = datetime.strptime(last[0], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
             if utc_timestamp() - last_ts < SEND_CODE_COOLDOWN_SECONDS:
                 conn.close()
+                if code_type == "reset":
+                    return JSONResponse({"message": reset_code_message})
                 return JSONResponse(
                     {"error": f"发送过于频繁，请 {SEND_CODE_COOLDOWN_SECONDS} 秒后再试"},
                     status_code=429,
                 )
         except ValueError:
             pass
+
+    if code_type == "reset":
+        exists = c.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
+        if not exists:
+            conn.close()
+            return JSONResponse({"message": reset_code_message})
 
     code = str(random.randint(100000, 999999))
     expires_at = (datetime.now(timezone.utc) + timedelta(minutes=CODE_TTL_MINUTES)).strftime("%Y-%m-%d %H:%M:%S")
@@ -910,10 +908,17 @@ async def send_code(request: Request):
                 timeout=120.0,
             )
         if response.status_code != 200:
+            if code_type == "reset":
+                print(f"[send-code] 重置邮件发送失败，HTTP {response.status_code}")
+                return JSONResponse({"message": reset_code_message}, status_code=200)
             raise Exception(f"Resend API Error: {response.text}")
-        return JSONResponse({"message": "已发送"}, status_code=200)
+        return JSONResponse({
+            "message": reset_code_message if code_type == "reset" else "已发送"
+        }, status_code=200)
     except Exception as e:
         print(f"发送失败详情: {e}")
+        if code_type == "reset":
+            return JSONResponse({"message": reset_code_message}, status_code=200)
         return JSONResponse({"error": "发送失败"}, status_code=500)
 
 # ============================================================

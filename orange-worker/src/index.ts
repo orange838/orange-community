@@ -1276,12 +1276,10 @@ async function handle(request: Request, env: Env) {
       return json({ error: "密码至少 8 位，并同时包含大写字母、小写字母和数字" }, 400);
     }
 
+    const validCode = await validateCode(env.DB, email, code);
     const user = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email)
       .first<{ id: number }>();
-    if (!user) return json({ error: "该邮箱尚未注册" }, 404);
-
-    const validCode = await validateCode(env.DB, email, code);
-    if (!validCode) return json({ error: "验证码错误或已过期" }, 400);
+    if (!validCode || !user) return json({ error: "邮箱或验证码错误或已过期" }, 400);
 
     await env.DB.batch([
       env.DB.prepare("DELETE FROM codes WHERE id = ?").bind(validCode.id),
@@ -1298,6 +1296,7 @@ async function handle(request: Request, env: Env) {
     const email = String(body.email ?? "");
     const typeKey = String(body.type ?? "login");
     const type = typeKey === "login" ? "登录" : typeKey === "reset" ? "重置密码" : "注册";
+    const resetCodeMessage = "如果邮箱已注册，验证码将发送到邮箱；请检查收件箱和垃圾邮件。";
     if (!email) return json({ error: "没邮箱" }, 400);
     // 获取验证码需通过 Turnstile 人机验证（防滥用发送验证码）
     const tsAction = typeKey === "reset" ? "reset" : typeKey === "register" ? "register" : "login";
@@ -1305,12 +1304,6 @@ async function handle(request: Request, env: Env) {
       return json({ error: "人机验证失败，请重试" }, 400);
     }
     if (!env.RESEND_API_KEY) return json({ error: "服务器配置错误：缺少 RESEND_API_KEY" }, 500);
-    // 重置密码：邮箱必须已注册
-    if (typeKey === "reset") {
-      const exists = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first();
-      if (!exists) return json({ error: "该邮箱尚未注册" }, 404);
-    }
-
     // 发送冷却：同一邮箱 60 秒内仅可发送一次
     const last = await env.DB.prepare(
       "SELECT created_at FROM codes WHERE email = ? ORDER BY id DESC LIMIT 1"
@@ -1318,8 +1311,15 @@ async function handle(request: Request, env: Env) {
     if (last?.created_at) {
       const lastTs = new Date(last.created_at.replace(" ", "T") + "Z").getTime();
       if (Number.isFinite(lastTs) && Date.now() - lastTs < SEND_CODE_COOLDOWN_MS) {
+        if (typeKey === "reset") return json({ message: resetCodeMessage });
         return json({ error: "发送过于频繁，请 60 秒后再试" }, 429);
       }
+    }
+
+    // Reset responses stay identical for registered and unregistered addresses.
+    if (typeKey === "reset") {
+      const exists = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first();
+      if (!exists) return json({ message: resetCodeMessage });
     }
 
     const code = String(Math.floor(100000 + Math.random() * 900000));
@@ -1345,8 +1345,14 @@ async function handle(request: Request, env: Env) {
         html: verificationEmailHtml(type, code)
       })
     });
-    if (!response.ok) return json({ error: "发送失败" }, 500);
-    return json({ message: "已发送" });
+    if (!response.ok) {
+      if (typeKey === "reset") {
+        console.error(`[send-code] 重置邮件发送失败，HTTP ${response.status}`);
+        return json({ message: resetCodeMessage });
+      }
+      return json({ error: "发送失败" }, 500);
+    }
+    return json({ message: typeKey === "reset" ? resetCodeMessage : "已发送" });
   }
 
   // -------- register（签发 token）--------
