@@ -13,6 +13,8 @@ import Promo from '../view/Promo.vue'
 import Profile from '../view/Profile.vue'
 import Admin from '../view/Admin.vue'
 import OAuthCallback from '../view/OAuthCallback.vue'
+import OAuthAuthorize from '../view/OAuthAuthorize.vue'
+import DevApps from '../view/DevApps.vue'
 
 const routes = [
   // 2. 把 component 指向刚才引入的变量
@@ -27,6 +29,8 @@ const routes = [
   { path: '/profile', component: Profile },
   { path: '/admin', component: Admin },
   { path: '/oauth-callback', component: OAuthCallback },
+  { path: '/oauth/authorize', component: OAuthAuthorize },
+  { path: '/dev', component: DevApps },
 ]
 
 const router = createRouter({

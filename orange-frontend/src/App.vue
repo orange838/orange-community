@@ -15,6 +15,7 @@
         <li><router-link to="/notice" active-class="active">公告</router-link></li>
         <li><router-link to="/promo" active-class="active">推广链接</router-link></li>
         <li><router-link to="/profile" active-class="active">个人中心</router-link></li>
+        <li><router-link to="/dev" active-class="active">开发者</router-link></li>
         <li><a href="https://aeb.cslblog.dpdns.org" target="_blank" rel="noopener">AI错题本</a></li>
         <li v-if="isAdminRole(currentUser.info?.role)">
           <router-link to="/admin" active-class="active">后台</router-link>
