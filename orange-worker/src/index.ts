@@ -1078,6 +1078,39 @@ function normalizeRedirects(input: unknown): { list: string[]; error?: string } 
   if (list.length > 5) return { list: [], error: "回调地址最多 5 个" };
   return { list };
 }
+// ---------- OAuth 权限范围（scope）----------
+// profile 必带（登录要拿到用户名），email / role 由应用创建者勾选
+const SCOPE_CATALOG: Record<string, { label: string; desc: string }> = {
+  profile: { label: "用户名与用户 ID", desc: "用于在第三方站点显示你是谁" },
+  email: { label: "绑定的邮箱", desc: "仅在你已绑定邮箱时返回该邮箱" },
+  role: { label: "在本站的角色", desc: "user / admin 这类身份标记" }
+};
+const SCOPE_KEYS = Object.keys(SCOPE_CATALOG);
+
+function parseScopes(raw: unknown): string[] {
+  let arr: string[] = [];
+  if (Array.isArray(raw)) arr = raw.map((x) => String(x));
+  else if (typeof raw === "string") {
+    const text = raw.trim();
+    if (!text) arr = [];
+    else {
+      try {
+        const v = JSON.parse(text);
+        arr = Array.isArray(v) ? v.map((x) => String(x)) : text.split(/[,\s]+/);
+      } catch {
+        arr = text.split(/[,\s]+/);
+      }
+    }
+  }
+  const picked = arr.map((s) => s.trim()).filter((s) => SCOPE_KEYS.includes(s));
+  const uniq = [...new Set(picked)];
+  return uniq.includes("profile") ? uniq : ["profile", ...uniq];
+}
+
+function scopeNames(raw: unknown): string[] {
+  return parseScopes(raw);
+}
+
 function buildRedirect(base: string, params: Record<string, string>): string {
   const u = new URL(base);
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) u.searchParams.set(k, v);
@@ -2065,10 +2098,13 @@ async function handle(request: Request, env: Env) {
     ).bind(clientId).first<OAuthAppRow>();
     if (!app) return json({ error: "应用不存在或已停用" }, 404);
     const allow = parseRedirects(app.redirect_uris);
+    const scopes = scopeNames(app.scope);
     return json({
       client_id: app.client_id,
       name: app.name,
-      scope: app.scope,
+      scope: scopes.join(" "),
+      scopes,
+      scope_catalog: scopes.map((k) => ({ key: k, label: SCOPE_CATALOG[k]?.label ?? k, desc: SCOPE_CATALOG[k]?.desc ?? "" })),
       redirect_ok: redirectUri ? allow.includes(redirectUri) : false
     });
   }
@@ -2089,7 +2125,8 @@ async function handle(request: Request, env: Env) {
         client_id: String(row.client_id),
         name: String(row.name),
         redirect_uris: parseRedirects(String(row.redirect_uris)),
-        scope: String(row.scope ?? "basic"),
+        scope: scopeNames(row.scope).join(" "),
+        scopes: scopeNames(row.scope),
         created_at: String(row.created_at),
         status: String(row.status ?? "active")
       };
@@ -2115,15 +2152,18 @@ async function handle(request: Request, env: Env) {
     const clientSecret = "ocs_" + randHex(24);
     const secretHash = await hashPassword(clientSecret);
     const createdAt = new Date().toISOString();
+    const scopes = parseScopes(body.scopes);
     await env.DB.prepare(
       "INSERT INTO oauth_apps (owner_id, name, client_id, secret_hash, redirect_uris, scope, created_at, status) " +
-      "VALUES (?, ?, ?, ?, ?, 'basic', ?, 'active')"
-    ).bind(user.id, name, clientId, secretHash, JSON.stringify(normalized.list), createdAt).run();
+      "VALUES (?, ?, ?, ?, ?, ?, ?, 'active')"
+    ).bind(user.id, name, clientId, secretHash, JSON.stringify(normalized.list), JSON.stringify(scopes), createdAt).run();
     return json({
       client_id: clientId,
       client_secret: clientSecret,
       name,
       redirect_uris: normalized.list,
+      scopes,
+      scope: scopes.join(" "),
       created_at: createdAt,
       note: "client_secret 只显示这一次，请立即保存"
     }, 201);
@@ -2248,14 +2288,16 @@ async function handle(request: Request, env: Env) {
     if (Number(row.expires_at) < Date.now()) return json({ error: "invalid_token" }, 401);
     const user = await getUserById(env.DB, Number(row.user_id));
     if (!user) return json({ error: "invalid_token" }, 401);
-    return json({
+    const granted = scopeNames(row.scope);
+    const out: Record<string, unknown> = {
       sub: String(user.id),
       username: user.username,
-      email: user.email ?? null,
-      role: user.role ?? "user",
       client_id: row.client_id,
-      scope: row.scope ?? "basic"
-    });
+      scope: granted.join(" ")
+    };
+    if (granted.includes("email")) out.email = user.email ?? null;
+    if (granted.includes("role")) out.role = user.role ?? "user";
+    return json(out);
   }
 
   // ---------- 站点自用：按名称登记应用（仅审计密钥可调用，归属站点所有者账号）----------
@@ -2273,19 +2315,20 @@ async function handle(request: Request, env: Env) {
     if (!owner) return json({ error: "找不到归属账号" }, 404);
     const clientSecret = "ocs_" + randHex(24);
     const secretHash = await hashPassword(clientSecret);
+    const scopes = parseScopes(body.scopes);
     const existing = await env.DB.prepare("SELECT * FROM oauth_apps WHERE owner_id = ? AND name = ?")
       .bind(owner.id, name).first<OAuthAppRow>();
     if (existing) {
-      await env.DB.prepare("UPDATE oauth_apps SET secret_hash = ?, redirect_uris = ?, status = 'active' WHERE client_id = ?")
-        .bind(secretHash, JSON.stringify(normalized.list), existing.client_id).run();
-      return json({ client_id: existing.client_id, client_secret: clientSecret, rotated: true, owner_id: owner.id, redirect_uris: normalized.list });
+      await env.DB.prepare("UPDATE oauth_apps SET secret_hash = ?, redirect_uris = ?, scope = ?, status = 'active' WHERE client_id = ?")
+        .bind(secretHash, JSON.stringify(normalized.list), JSON.stringify(scopes), existing.client_id).run();
+      return json({ client_id: existing.client_id, client_secret: clientSecret, rotated: true, owner_id: owner.id, redirect_uris: normalized.list, scopes });
     }
     const clientId = "oc_" + randHex(8);
     await env.DB.prepare(
       "INSERT INTO oauth_apps (owner_id, name, client_id, secret_hash, redirect_uris, scope, created_at, status) " +
-      "VALUES (?, ?, ?, ?, ?, 'basic', ?, 'active')"
-    ).bind(owner.id, name, clientId, secretHash, JSON.stringify(normalized.list), new Date().toISOString()).run();
-    return json({ client_id: clientId, client_secret: clientSecret, rotated: false, owner_id: owner.id, redirect_uris: normalized.list }, 201);
+      "VALUES (?, ?, ?, ?, ?, ?, ?, 'active')"
+    ).bind(owner.id, name, clientId, secretHash, JSON.stringify(normalized.list), JSON.stringify(scopes), new Date().toISOString()).run();
+    return json({ client_id: clientId, client_secret: clientSecret, rotated: false, owner_id: owner.id, redirect_uris: normalized.list, scopes }, 201);
   }
 
   // ---------- 应用审计（定时抽查用，只读）----------
@@ -2306,6 +2349,7 @@ async function handle(request: Request, env: Env) {
         name: String(row.name),
         owner_id: Number(row.owner_id),
         redirect_uris: parseRedirects(String(row.redirect_uris)),
+        scopes: scopeNames(row.scope),
         created_at: String(row.created_at),
         status: String(row.status ?? "active")
       };

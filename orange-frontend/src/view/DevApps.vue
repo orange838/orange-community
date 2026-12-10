@@ -23,6 +23,24 @@
             <textarea v-model="form.redirects" rows="3" placeholder="每行一个，必须以 https:// 开头，最多 5 个"></textarea>
             <p class="field-tip">要求与请求时传入的地址完全一致（含结尾斜杠与路径）。</p>
           </div>
+          <div class="field">
+            <label>这个应用要读取哪些权限</label>
+            <div class="scope-pick">
+              <label class="pick">
+                <input type="checkbox" checked disabled />
+                <span>用户名与用户 ID<em>登录必需，不能取消</em></span>
+              </label>
+              <label class="pick">
+                <input type="checkbox" v-model="form.scopes" value="email" />
+                <span>绑定的邮箱<em>用户已绑邮箱时才返回</em></span>
+              </label>
+              <label class="pick">
+                <input type="checkbox" v-model="form.scopes" value="role" />
+                <span>本站角色<em>user / admin 身份标记</em></span>
+              </label>
+            </div>
+            <p class="field-tip">授权页只会列出你勾选的这些；用户看到的说明会随勾选变化。</p>
+          </div>
           <button class="btn btn-primary" :disabled="creating" @click="createApp">{{ creating ? '创建中…' : '创建应用' }}</button>
           <p v-if="formError" class="err">{{ formError }}</p>
         </section>
@@ -54,6 +72,7 @@
               <code class="kv-v">{{ a.redirect_uris.join('  ·  ') }}</code>
             </div>
             <p class="dev-sub">创建于 {{ a.created_at.slice(0, 10) }} · 状态 {{ a.status }}</p>
+            <p class="dev-sub">权限：{{ scopeText(a.scopes) }}</p>
             <div class="item-actions">
               <button class="btn btn-plain sm" @click="rotate(a.client_id)">重置密钥</button>
               <button class="btn btn-danger sm" @click="remove(a.client_id)">删除</button>
@@ -74,12 +93,18 @@ import { useRouter } from 'vue-router'
 const API = 'https://api.cslblog.dpdns.org'
 const router = useRouter()
 const apps = ref([])
-const form = reactive({ name: '', redirects: '' })
+const form = reactive({ name: '', redirects: '', scopes: [] })
 const formError = ref('')
 const creating = ref(false)
 const newSecret = ref(null)
 
 const headers = () => ({ 'content-type': 'application/json', Authorization: `Bearer ${currentUser.token}` })
+
+const SCOPE_TEXT = { profile: '用户名', email: '邮箱', role: '角色' }
+function scopeText(scopes) {
+  const list = Array.isArray(scopes) && scopes.length ? scopes : ['profile']
+  return list.map((k) => SCOPE_TEXT[k] || k).join(' · ')
+}
 
 function goLogin() {
   router.push(`/login?mode=login&next=${encodeURIComponent('/#/dev')}`)
@@ -99,13 +124,14 @@ async function createApp() {
   try {
     const r = await fetch(`${API}/api/oauth/apps`, {
       method: 'POST', headers: headers(),
-      body: JSON.stringify({ name: form.name, redirect_uris: form.redirects })
+      body: JSON.stringify({ name: form.name, redirect_uris: form.redirects, scopes: form.scopes })
     })
     const d = await r.json()
     if (!r.ok) { formError.value = d.error || '创建失败'; return }
     newSecret.value = d
     form.name = ''
     form.redirects = ''
+    form.scopes = []
     await load()
   } catch {
     formError.value = '网络异常，创建失败'
@@ -150,6 +176,13 @@ async function copySecret() {
 .field input, .field textarea { width: 100%; padding: 10px 12px; border: 1px solid #dcdfe6; border-radius: 6px; outline: none; font-size: 14px; color: #303133; box-sizing: border-box; font-family: inherit; }
 .field input:focus, .field textarea:focus { border-color: #ff9900; }
 .field-tip { margin: 6px 0 0; font-size: 12px; color: #a8abb2; }
+
+.scope-pick { display: flex; flex-direction: column; gap: 8px; }
+.pick { display: flex; align-items: flex-start; gap: 9px; padding: 9px 11px; border: 1px solid #eef0f4; border-radius: 8px; background: #fafbfc; cursor: pointer; }
+.pick input { margin: 3px 0 0; flex: none; accent-color: #ff9900; }
+.pick span { display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; color: #303133; }
+.pick em { font-style: normal; font-size: 12px; color: #a8abb2; }
+.pick input:disabled { cursor: default; }
 
 .kv { display: flex; align-items: baseline; gap: 10px; padding: 8px 10px; margin-bottom: 8px; background: #fafbfc; border: 1px solid #f0f2f5; border-radius: 8px; }
 .kv-k { flex: 0 0 auto; font-size: 12px; color: #909399; }

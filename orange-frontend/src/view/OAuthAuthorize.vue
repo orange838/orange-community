@@ -23,16 +23,15 @@
         <div class="scope-block">
           <p class="scope-label">授权后，该应用可读取</p>
           <ul class="scope-list">
-            <li><span class="tick">✓</span>你的用户名</li>
-            <li><span class="tick">✓</span>绑定的邮箱（如已绑定）</li>
-            <li><span class="tick">✓</span>你在本站的角色</li>
+            <li v-for="s in scopeItems" :key="s.key">
+              <span class="tick">✓</span>
+              <span class="scope-text">
+                <strong>{{ s.label }}</strong>
+                <em v-if="s.desc">{{ s.desc }}</em>
+              </span>
+            </li>
           </ul>
           <p class="scope-foot">不会读取密码，也不会代为发帖或修改资料。</p>
-        </div>
-
-        <div class="meta-row">
-          <span class="meta-key">回调地址</span>
-          <code class="meta-val">{{ redirectUri }}</code>
         </div>
 
         <div v-if="!currentUser.token" class="auth-foot">
@@ -69,6 +68,11 @@ const redirectUri = String(route.query.redirect_uri || '')
 const state = String(route.query.state || '')
 
 const initial = computed(() => (app.value.name || '应').slice(0, 1).toUpperCase())
+const scopeItems = computed(() => {
+  const cat = app.value.scope_catalog
+  if (Array.isArray(cat) && cat.length) return cat
+  return [{ key: 'profile', label: '用户名与用户 ID', desc: '用于在第三方站点显示你是谁' }]
+})
 
 onMounted(async () => {
   if (!clientId || !redirectUri) { error.value = '缺少 client_id 或 redirect_uri'; loading.value = false; return }
@@ -146,9 +150,9 @@ async function decide(decision) {
 .tick { color: #67c23a; font-weight: 700; }
 .scope-foot { margin: 8px 0 0; font-size: 12px; color: #a8abb2; }
 
-.meta-row { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: #fff7e6; border: 1px solid #ffe2b0; border-radius: 8px; }
-.meta-key { font-size: 12px; color: #b26a00; }
-.meta-val { font-size: 12px; color: #8a5a00; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.scope-text { display: flex; flex-direction: column; gap: 2px; }
+.scope-text strong { font-size: 14px; font-weight: 600; color: #303133; }
+.scope-text em { font-style: normal; font-size: 12px; color: #a8abb2; }
 
 .auth-foot { margin-top: 18px; }
 .foot-tip { margin: 0 0 12px; font-size: 13px; color: #606266; }
