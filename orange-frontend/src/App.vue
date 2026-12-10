@@ -529,42 +529,91 @@ const handleLogout = async () => {
     overflow: hidden;
   }
 
+  /* 手机端：侧栏收成一条紧凑信息头，导航单行横滑，不再铺两行按钮墙 */
   .sidebar {
     width: 100%;
-    padding: 12px 12px 8px;
+    padding: 10px 12px 8px;
     border-right: none;
     border-bottom: 1px solid #e4e7ed;
     flex: none;
   }
 
   .logo {
-    margin: 0 0 10px;
-    font-size: 20px;
+    margin: 0 0 8px;
+    font-size: 17px;
+    text-align: left;
+    padding-left: 2px;
   }
 
   .nav-menu {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 6px;
-    justify-content: center;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+    margin: 0 -12px;
+    padding-left: 12px;
+    padding-right: 12px;
   }
 
+  .nav-menu::-webkit-scrollbar { display: none; }
+
   .nav-menu li {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
   }
 
   .nav-menu li a {
-    padding: 9px 10px;
-    border-radius: 6px;
+    padding: 7px 11px;
+    border-radius: 8px;
     text-align: center;
-    font-size: 14px;
+    font-size: 13px;
+    white-space: nowrap;
+    border: 1px solid #eef0f4;
   }
 
   .nav-menu li a:hover,
   .nav-menu li a.active {
-    border-right: none;
+    border-right: 1px solid #ffd591;
     background-color: #fff7e6;
   }
+
+  /* 底部信息压成一行小字，可用横向滚动，不再垂直堆四行 */
+  .sidebar-footer {
+    margin-top: 6px;
+    padding: 7px 0 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+
+  .sidebar-footer .uptime {
+    font-size: 11.5px;
+  }
+
+  .switch-row {
+    gap: 5px;
+    margin-left: auto;
+  }
+
+  .switch {
+    width: 34px;
+    height: 18px;
+    padding: 2px;
+  }
+
+  .knob {
+    width: 14px;
+    height: 14px;
+  }
+
+  .knob.right { transform: translateX(16px); }
 
   .main-wrapper {
     flex: 1;
@@ -573,21 +622,25 @@ const handleLogout = async () => {
   }
 
   .top-header {
-    min-height: 56px;
+    min-height: 44px;
     height: auto;
-    padding: 10px 14px;
+    padding: 5px 12px;
   }
 
   .auth-buttons {
     width: 100%;
     justify-content: flex-end;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    gap: 8px;
   }
 
+  .auth-buttons .username { font-size: 13px; }
+
   .content-area {
-    padding: 16px 12px 24px;
+    padding: 12px 10px 20px;
     flex: 1;
     overflow-y: auto;
+    overflow-x: hidden;
   }
 }
 </style>

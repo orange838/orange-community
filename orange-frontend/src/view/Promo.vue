@@ -45,6 +45,15 @@ let footerEl = null
 
 const promos = [
   {
+    key: 'k1mc',
+    flyFrom: '',
+    tag: 'K1 公益服',
+    title: 'K1 公益服 · 远程开机与客户端下载',
+    desc: '我自己的服务器站点：看一眼两台服开没开、点一下远程开机；没装客户端就去下载站拿整合包，直接拖进 HMCL / PCL2。',
+    meta: '主服 Arclight 1.21.1 + NeoForge · 子服 Paper 1.21.1 · 可用社区账号登录',
+    href: 'https://k1mc.pages.dev'
+  },
+  {
     key: 'digitalplat',
     flyFrom: 'digitalplat',
     tag: 'DigitalPlat',
@@ -206,6 +215,15 @@ onBeforeUnmount(restore)
   color: #92400e;
 }
 
+.promo-k1mc {
+  --promo-accent: #c98a4b;
+}
+
+.promo-k1mc .promo-tag {
+  background: #fdeedb;
+  color: #9a5f1f;
+}
+
 .promo-minekuai {
   --promo-accent: #2563eb;
 }
@@ -287,6 +305,25 @@ onBeforeUnmount(restore)
   }
   .promo-tag {
     margin-top: 2px;
+  }
+}
+
+/* 窄屏：标签单独一行，正文占满，箭头固定在右上，避免横向溢出 */
+@media (max-width: 560px) {
+  .promo-list { max-width: 100%; }
+  .promo-card {
+    position: relative;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 14px 40px 14px 14px;
+  }
+  .promo-title { font-size: 14px; }
+  .promo-arrow {
+    position: absolute;
+    top: 13px;
+    right: 14px;
+    margin: 0;
   }
 }
 </style>
