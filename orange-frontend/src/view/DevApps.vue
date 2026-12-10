@@ -1,54 +1,78 @@
 <template>
-  <div class="page-container">
-    <h2>🧩 我的授权应用</h2>
-    <p class="dev-sub">注册账号即可创建。应用通过 OAuth 2.0 让第三方站点用你的橙子社区账号登录。</p>
-
-    <div v-if="!currentUser.token" class="dev-warn">
-      需要先登录。<button class="bind-btn" @click="location.href='/#/login'">去登录</button>
-    </div>
-
-    <template v-else>
-      <section class="dev-form">
-        <h3>新建应用</h3>
-        <input v-model="form.name" placeholder="应用名称（1-40 字）" maxlength="40" />
-        <textarea v-model="form.redirects" rows="3" placeholder="回调地址，每行一个，必须以 https:// 开头"></textarea>
-        <button class="bind-btn" :disabled="creating" @click="createApp">{{ creating ? '创建中…' : '创建应用' }}</button>
-        <p v-if="formError" class="dev-error">{{ formError }}</p>
-      </section>
-
-      <div v-if="newSecret" class="dev-secret">
-        <p><strong>请立即保存 client_secret，它只会显示这一次：</strong></p>
-        <code>{{ newSecret.client_id }}</code>
-        <code>{{ newSecret.client_secret }}</code>
-        <button class="bind-btn" @click="copySecret">复制</button>
-        <button class="unbind-btn" @click="newSecret = null">我已保存</button>
+  <div class="dev-page">
+    <div class="dev-card">
+      <div class="dev-head">
+        <h2>🧩 我的授权应用</h2>
+        <p class="dev-sub">任何注册用户都能创建应用。应用通过 OAuth 2.0 让第三方站点用你的橙子社区账号登录。</p>
       </div>
 
-      <section v-if="apps.length" class="dev-list">
-        <h3>已有应用</h3>
-        <div v-for="a in apps" :key="a.client_id" class="dev-item">
-          <div class="dev-head">
-            <strong>{{ a.name }}</strong>
-            <span class="dev-cid">{{ a.client_id }}</span>
+      <div v-if="!currentUser.token" class="dev-empty">
+        <p>需要先登录橙子社区，才能管理授权应用。</p>
+        <button class="btn btn-primary" @click="goLogin">去登录</button>
+      </div>
+
+      <template v-else>
+        <section class="block">
+          <h3>新建应用</h3>
+          <div class="field">
+            <label>应用名称</label>
+            <input v-model="form.name" maxlength="40" placeholder="例如：K1 开机站（1-40 字）" />
           </div>
-          <p class="dev-sub">回调：{{ a.redirect_uris.join(' , ') }}</p>
-          <p class="dev-sub">创建于 {{ a.created_at.slice(0, 10) }} · 状态 {{ a.status }}</p>
-          <div class="dev-actions">
-            <button class="bind-btn" @click="rotate(a.client_id)">重置密钥</button>
-            <button class="unbind-btn" @click="remove(a.client_id)">删除</button>
+          <div class="field">
+            <label>回调地址</label>
+            <textarea v-model="form.redirects" rows="3" placeholder="每行一个，必须以 https:// 开头，最多 5 个"></textarea>
+            <p class="field-tip">要求与请求时传入的地址完全一致（含结尾斜杠与路径）。</p>
           </div>
-        </div>
-      </section>
-      <p v-else class="dev-sub">还没有应用。</p>
-    </template>
+          <button class="btn btn-primary" :disabled="creating" @click="createApp">{{ creating ? '创建中…' : '创建应用' }}</button>
+          <p v-if="formError" class="err">{{ formError }}</p>
+        </section>
+
+        <section v-if="newSecret" class="block secret">
+          <h3>请立即保存 client_secret</h3>
+          <p class="dev-sub">只显示这一次，关闭后需要重置才能拿到新的。</p>
+          <div class="kv">
+            <span class="kv-k">client_id</span>
+            <code class="kv-v">{{ newSecret.client_id }}</code>
+          </div>
+          <div class="kv">
+            <span class="kv-k">client_secret</span>
+            <code class="kv-v">{{ newSecret.client_secret }}</code>
+          </div>
+          <button class="btn btn-primary" @click="copySecret">复制两个值</button>
+          <button class="btn btn-plain" @click="newSecret = null">我已保存</button>
+        </section>
+
+        <section class="block">
+          <h3>已有应用</h3>
+          <div v-for="a in apps" :key="a.client_id" class="item">
+            <div class="item-head">
+              <strong>{{ a.name }}</strong>
+              <span class="cid">{{ a.client_id }}</span>
+            </div>
+            <div class="kv">
+              <span class="kv-k">回调</span>
+              <code class="kv-v">{{ a.redirect_uris.join('  ·  ') }}</code>
+            </div>
+            <p class="dev-sub">创建于 {{ a.created_at.slice(0, 10) }} · 状态 {{ a.status }}</p>
+            <div class="item-actions">
+              <button class="btn btn-plain sm" @click="rotate(a.client_id)">重置密钥</button>
+              <button class="btn btn-danger sm" @click="remove(a.client_id)">删除</button>
+            </div>
+          </div>
+          <p v-if="!apps.length" class="dev-sub">还没有应用。</p>
+        </section>
+      </template>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { currentUser } from '../store'
+import { useRouter } from 'vue-router'
 
 const API = 'https://api.cslblog.dpdns.org'
+const router = useRouter()
 const apps = ref([])
 const form = reactive({ name: '', redirects: '' })
 const formError = ref('')
@@ -56,6 +80,10 @@ const creating = ref(false)
 const newSecret = ref(null)
 
 const headers = () => ({ 'content-type': 'application/json', Authorization: `Bearer ${currentUser.token}` })
+
+function goLogin() {
+  router.push(`/login?mode=login&next=${encodeURIComponent('/#/dev')}`)
+}
 
 async function load() {
   if (!currentUser.token) return
@@ -109,14 +137,43 @@ async function copySecret() {
 </script>
 
 <style scoped>
-.dev-sub { color: #9aa4b2; font-size: 13px; }
-.dev-warn { margin: 12px 0; }
-.dev-form input, .dev-form textarea { display: block; width: 100%; margin: 8px 0; padding: 10px; border-radius: 8px; border: 1px solid #33404f; background: rgba(255,255,255,.04); color: inherit; }
-.dev-secret { border: 1px solid #ff9900; border-radius: 10px; padding: 12px; margin: 12px 0; background: rgba(255,153,0,.08); word-break: break-all; }
-.dev-secret code { display: block; margin: 6px 0; }
-.dev-item { border: 1px solid #33404f; border-radius: 10px; padding: 12px; margin: 10px 0; }
-.dev-head { display: flex; gap: 10px; align-items: baseline; }
-.dev-cid { font-size: 12px; color: #9aa4b2; }
-.dev-actions { display: flex; gap: 10px; margin-top: 8px; }
-.dev-error { color: #ff6b6b; }
+.dev-page { min-height: 100%; display: flex; justify-content: center; align-items: flex-start; padding: 8px 4px 24px; }
+.dev-card { width: 640px; max-width: 100%; background: #fff; border-radius: 12px; box-shadow: 0 4px 20px rgba(0, 0, 0, .08); padding: 26px 28px 22px; }
+.dev-head { padding-bottom: 14px; border-bottom: 1px solid #f0f2f5; }
+.dev-head h2 { margin: 0 0 6px; font-size: 19px; color: #303133; }
+.dev-sub { margin: 6px 0 0; font-size: 13px; color: #909399; line-height: 1.65; }
+
+.block { margin-top: 20px; }
+.block h3 { margin: 0 0 12px; font-size: 15px; color: #303133; }
+.field { margin-bottom: 12px; }
+.field label { display: block; margin-bottom: 6px; font-size: 13px; color: #606266; }
+.field input, .field textarea { width: 100%; padding: 10px 12px; border: 1px solid #dcdfe6; border-radius: 6px; outline: none; font-size: 14px; color: #303133; box-sizing: border-box; font-family: inherit; }
+.field input:focus, .field textarea:focus { border-color: #ff9900; }
+.field-tip { margin: 6px 0 0; font-size: 12px; color: #a8abb2; }
+
+.kv { display: flex; align-items: baseline; gap: 10px; padding: 8px 10px; margin-bottom: 8px; background: #fafbfc; border: 1px solid #f0f2f5; border-radius: 8px; }
+.kv-k { flex: 0 0 auto; font-size: 12px; color: #909399; }
+.kv-v { font-size: 12px; color: #4b5563; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+.item { padding: 12px 14px; margin-bottom: 10px; border: 1px solid #eef0f4; border-radius: 10px; }
+.item-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.item-head strong { font-size: 15px; color: #303133; }
+.cid { font-size: 12px; color: #a8abb2; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.item-actions { display: flex; gap: 10px; margin-top: 10px; }
+
+.dev-empty { padding: 20px 4px; font-size: 14px; color: #606266; }
+.dev-empty p { margin: 0 0 12px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; padding: 11px 18px; border-radius: 6px; font-size: 14px; cursor: pointer; transition: all .2s; margin-right: 10px; border: 1px solid transparent; }
+.btn-primary { background: #ff9900; border-color: #ff9900; color: #fff; }
+.btn-primary:hover:not(:disabled) { background: #e68a00; }
+.btn-primary:disabled { background: #f2f3f5; color: #a8abb2; border-color: #f2f3f5; cursor: not-allowed; }
+.btn-plain { background: #fff; border-color: #dcdfe6; color: #606266; }
+.btn-plain:hover { border-color: #ff9900; color: #ff9900; }
+.btn-danger { background: #fff; border-color: #fbc4c4; color: #f56c6c; }
+.btn-danger:hover { background: #fef0f0; }
+.btn.sm { padding: 7px 14px; font-size: 13px; }
+
+.secret { border: 1px solid #ffd591; background: #fffaf0; border-radius: 10px; padding: 16px; }
+.err { margin: 10px 0 0; font-size: 13px; color: #f56c6c; }
 </style>

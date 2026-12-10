@@ -156,6 +156,10 @@ html.style-glass .content-area .promotion-card,
 html.style-glass .content-area .admin-header,
 html.style-glass .content-area .admin-tabs,
 html.style-glass .content-area .invite-code,
+html.style-glass .content-area .auth-card,
+html.style-glass .content-area .dev-card,
+html.style-glass .content-area .dev-item,
+html.style-glass .content-area .item,
 html.style-glass .content-area .ban-modal {
   background-color: rgba(255, 255, 255, var(--glass-alpha-card));
   background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.06) 42%, rgba(255, 255, 255, 0.34));

@@ -2258,6 +2258,36 @@ async function handle(request: Request, env: Env) {
     });
   }
 
+  // ---------- 站点自用：按名称登记应用（仅审计密钥可调用，归属站点所有者账号）----------
+  if (url.pathname === "/api/oauth/admin/bootstrap" && request.method === "POST") {
+    const expected = env.OAUTH_AUDIT_KEY ?? "";
+    if (!expected || request.headers.get("x-audit-key") !== expected) return json({ error: "forbidden" }, 403);
+    await ensureOAuthTables(env.DB);
+    const name = String(body.name ?? "K1 开机站").trim();
+    if (!name || name.length > 40) return json({ error: "应用名称需 1-40 个字符" }, 400);
+    const normalized = normalizeRedirects(body.redirect_uris);
+    if (normalized.error) return json({ error: normalized.error }, 400);
+    const uname = String(body.owner_username ?? env.ORANGE_PROTECTED_ADMIN_USERNAME ?? "").trim();
+    if (!uname) return json({ error: "未指定应用归属账号" }, 400);
+    const owner = await getUserByUsername(env.DB, uname);
+    if (!owner) return json({ error: "找不到归属账号" }, 404);
+    const clientSecret = "ocs_" + randHex(24);
+    const secretHash = await hashPassword(clientSecret);
+    const existing = await env.DB.prepare("SELECT * FROM oauth_apps WHERE owner_id = ? AND name = ?")
+      .bind(owner.id, name).first<OAuthAppRow>();
+    if (existing) {
+      await env.DB.prepare("UPDATE oauth_apps SET secret_hash = ?, redirect_uris = ?, status = 'active' WHERE client_id = ?")
+        .bind(secretHash, JSON.stringify(normalized.list), existing.client_id).run();
+      return json({ client_id: existing.client_id, client_secret: clientSecret, rotated: true, owner_id: owner.id, redirect_uris: normalized.list });
+    }
+    const clientId = "oc_" + randHex(8);
+    await env.DB.prepare(
+      "INSERT INTO oauth_apps (owner_id, name, client_id, secret_hash, redirect_uris, scope, created_at, status) " +
+      "VALUES (?, ?, ?, ?, ?, 'basic', ?, 'active')"
+    ).bind(owner.id, name, clientId, secretHash, JSON.stringify(normalized.list), new Date().toISOString()).run();
+    return json({ client_id: clientId, client_secret: clientSecret, rotated: false, owner_id: owner.id, redirect_uris: normalized.list }, 201);
+  }
+
   // ---------- 应用审计（定时抽查用，只读）----------
   if (url.pathname === "/api/oauth/audit" && request.method === "GET") {
     const expected = env.OAUTH_AUDIT_KEY ?? "";
