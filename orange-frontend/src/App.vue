@@ -27,6 +27,13 @@
         <div class="uptime">本站已运行 {{ uptimeText }}</div>
         <a href="https://qm.qq.com/q/J1lkB9JoWc" target="_blank" rel="noopener">💬 加入 QQ 交流群</a>
         <a href="https://github.com/orange838/orange-community" target="_blank" rel="noopener">GitHub 仓库</a>
+      </div>
+    </aside>
+
+    <!-- 右侧主区域 -->
+    <div class="main-wrapper">
+      <header class="top-header">
+        <!-- 样式开关移到顶栏：任何宽度、任何高度都不会被侧栏裁掉 -->
         <div class="switch-row">
           <span class="switch-side" :class="{ on: styleMode === 'classic' }">兼容</span>
           <button
@@ -41,12 +48,6 @@
           </button>
           <span class="switch-side" :class="{ on: styleMode === 'glass' }">新版</span>
         </div>
-      </div>
-    </aside>
-
-    <!-- 右侧主区域 -->
-    <div class="main-wrapper">
-      <header class="top-header">
         <div class="auth-buttons">
           <!-- 根据登录状态显示不同内容 -->
           <template v-if="$user.info">
@@ -426,7 +427,7 @@ const handleLogout = async () => {
 .nav-menu li a { display: block; padding: 15px 25px; text-decoration: none; color: #606266; transition: all 0.3s; cursor: pointer; }
 .nav-menu li a:hover, .nav-menu li a.active { background-color: #fff7e6; color: #ff9900; border-right: 3px solid #ff9900; }
 .main-wrapper { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.top-header { flex: none; height: 60px; background-color: #fff; border-bottom: 1px solid #e4e7ed; display: flex; justify-content: flex-end; align-items: center; padding: 0 30px; }
+.top-header { flex: none; height: 60px; background-color: #fff; border-bottom: 1px solid #e4e7ed; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0 30px; }
 .auth-buttons { display: flex; gap: 10px; align-items: center; }
 .username { font-weight: bold; color: #333; }
 .btn-login, .btn-register, .btn-logout { padding: 8px 20px; border-radius: 20px; border: none; cursor: pointer; font-size: 14px; }
@@ -491,7 +492,7 @@ const handleLogout = async () => {
 .sidebar-footer .uptime { color: #909399; }
 .sidebar-footer a { color: #ff9900; text-decoration: none; }
 .sidebar-footer a:hover { text-decoration: underline; }
-.switch-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.switch-row { display: flex; align-items: center; gap: 8px; flex: none; }
 .switch-side { font-size: 12px; color: #a8abb2; transition: color 0.2s; white-space: nowrap; }
 .switch-side.on { color: #ff9900; font-weight: 600; }
 .switch {
@@ -599,7 +600,7 @@ const handleLogout = async () => {
 
   .switch-row {
     gap: 5px;
-    margin-left: auto;
+    margin-left: 0;
   }
 
   .switch {
@@ -628,13 +629,21 @@ const handleLogout = async () => {
   }
 
   .auth-buttons {
-    width: 100%;
+    flex: 1;
+    width: auto;
     justify-content: flex-end;
     flex-wrap: nowrap;
     gap: 8px;
+    min-width: 0;
   }
 
-  .auth-buttons .username { font-size: 13px; }
+  .auth-buttons .username {
+    font-size: 13px;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
   .content-area {
     padding: 12px 10px 20px;
