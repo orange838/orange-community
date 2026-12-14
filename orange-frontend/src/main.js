@@ -4,10 +4,6 @@ import App from './App.vue'
 import router from './router'
 // 【新增】引入状态仓库
 import { currentUser } from './store'
-// 【新增】前端异常/请求失败上报
-import { installClientLogging } from './lib/clientLog'
-
-installClientLogging()
 
 const app = createApp(App)
 

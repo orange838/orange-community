@@ -259,7 +259,7 @@ const cors = (response: Response, request: Request) => {
   headers.set("Access-Control-Allow-Methods", "GET,POST,DELETE,OPTIONS");
   headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-Id, X-Client-Session");
+  headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
   return new Response(response.body, { status: response.status, headers });
 };
 
@@ -1025,20 +1025,6 @@ async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", encode(text));
   return toHex(new Uint8Array(digest));
 }
-const clampStr = (value: unknown, max: number) => String(value ?? "").slice(0, max);
-let clientLogsTableReady = false;
-async function ensureClientLogsTable(db: D1Database) {
-  if (clientLogsTableReady) return;
-  await db.prepare(
-    "CREATE TABLE IF NOT EXISTS client_logs (" +
-    "id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
-    "kind TEXT NOT NULL, level TEXT, message TEXT, detail TEXT, url TEXT, method TEXT, " +
-    "status INTEGER, rid TEXT, session TEXT, ua TEXT, country TEXT, ip_hash TEXT, " +
-    "user_email TEXT, referer TEXT)"
-  ).run();
-  await db.prepare("CREATE INDEX IF NOT EXISTS idx_client_logs_created ON client_logs (id DESC)").run();
-  clientLogsTableReady = true;
-}
 async function ensureOAuthTables(db: D1Database) {
   await db.batch([
     db.prepare(
@@ -1141,64 +1127,6 @@ async function handle(request: Request, env: Env) {
   if (url.pathname === "/api/health" && request.method === "GET") {
     return json({ ok: true, runtime: "cloudflare-worker" });
   }
-
-  // -------- client-log（前端异常/请求失败上报；公开写入，按 IP 限流）--------
-  if (url.pathname === "/api/client-log" && request.method === "POST") {
-    await ensureClientLogsTable(env.DB);
-    const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
-    const ipHash = (await sha256Hex(ip)).slice(0, 16);
-    const recent = await env.DB.prepare(
-      "SELECT COUNT(*) AS c FROM client_logs WHERE ip_hash = ? AND created_at >= datetime('now', '-1 minutes')"
-    ).bind(ipHash).first<{ c: number }>();
-    if ((recent?.c ?? 0) >= 20) return json({ ok: false, error: "too many reports" }, 429);
-
-    const kindRaw = String(body.kind ?? "unknown");
-    const kind = ["fetch_error", "http_error", "js_error", "promise_error", "turnstile_error", "manual"].includes(kindRaw)
-      ? kindRaw
-      : "unknown";
-    const statusNum = Number(body.status);
-    const cf = (request as unknown as { cf?: { country?: string } }).cf;
-    const rid = String(request.headers.get("X-Request-Id") ?? body.rid ?? "").slice(0, 64) || null;
-    await env.DB.prepare(
-      "INSERT INTO client_logs " +
-      "(kind, level, message, detail, url, method, status, rid, session, ua, country, ip_hash, user_email, referer) " +
-      "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    ).bind(
-      kind,
-      clampStr(body.level, 16),
-      clampStr(body.message, 500),
-      clampStr(body.detail, 1500),
-      clampStr(body.url, 300),
-      clampStr(body.method ?? request.method, 10),
-      Number.isFinite(statusNum) ? statusNum : null,
-      rid,
-      clampStr(body.session, 64),
-      clampStr(request.headers.get("User-Agent") ?? body.ua, 200),
-      clampStr(cf?.country, 8),
-      ipHash,
-      clampStr(body.user_email, 120),
-      clampStr(request.headers.get("Referer") ?? body.referer, 300)
-    ).run();
-    return json({ ok: true, rid });
-  }
-
-  // -------- client-logs（管理员查看前端上报）--------
-  if (url.pathname === "/api/admin/client-logs" && request.method === "GET") {
-    const auth = await getAuth(request, env);
-    if (!auth) return json({ error: "未登录" }, 401);
-    const admin = await getUserByAuth(env.DB, auth);
-    if (!admin || !isAdminRole(admin.role)) return json({ error: "无权限" }, 403);
-    await ensureClientLogsTable(env.DB);
-    const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 100, 1), 300);
-    const kind = url.searchParams.get("kind");
-    const sql = kind
-      ? "SELECT id, created_at, kind, level, message, detail, url, method, status, rid, session, ua, country, user_email FROM client_logs WHERE kind = ? ORDER BY id DESC LIMIT ?"
-      : "SELECT id, created_at, kind, level, message, detail, url, method, status, rid, session, ua, country, user_email FROM client_logs ORDER BY id DESC LIMIT ?";
-    const stmt = kind ? env.DB.prepare(sql).bind(kind, limit) : env.DB.prepare(sql).bind(limit);
-    const rows = await stmt.all();
-    return json({ logs: rows.results });
-  }
-
   // 监控看板实时状态
   if (url.pathname === "/api/status" && request.method === "GET") {
     return json(await buildDashboardStatus(env));
@@ -2471,11 +2399,9 @@ function logRequestLine(request: Request, status: number, ms: number) {
   if (request.method === "OPTIONS") return; // CORS 预检不记录，避免噪音
   const url = new URL(request.url);
   const ua = (request.headers.get("User-Agent") || "-").slice(0, 60);
-  const rid = request.headers.get("X-Request-Id");
   const line =
     `[请求] ${request.method} ${url.pathname}${safeSearch(url)} ${status} ${ms}ms` +
-    ` | ${tokenActor(request)} | ip=${maskIp(request.headers.get("CF-Connecting-IP"))}` +
-    (rid ? ` | rid=${rid}` : "") + ` | ${ua}`;
+    ` | ${tokenActor(request)} | ip=${maskIp(request.headers.get("CF-Connecting-IP"))} | ${ua}`;
   if (status >= 500) console.error(line);
   else if (status >= 400) console.warn(line);
   else console.log(line);

@@ -35,16 +35,6 @@
       >
         邀请码
       </button>
-      <button
-        class="admin-tab"
-        :class="{ active: activeTab === 'clientLogs' }"
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === 'clientLogs'"
-        @click="openClientLogs"
-      >
-        客户端异常
-      </button>
     </div>
 
     <div v-if="activeTab === 'users'" class="admin-card">
@@ -135,41 +125,6 @@
       </div>
     </div>
 
-    <div v-if="activeTab === 'clientLogs'" class="admin-card">
-      <p class="admin-label">客户端异常 / 请求失败上报</p>
-      <div v-if="clientLogsLoading" class="status-box">正在加载客户端上报...</div>
-      <div v-else-if="clientLogs.length === 0" class="status-box empty">暂无客户端异常上报。</div>
-      <div v-else class="table-wrap">
-        <table class="user-table">
-          <thead>
-            <tr>
-              <th>时间</th>
-              <th>类型</th>
-              <th>结果</th>
-              <th>消息 / 详情</th>
-              <th>接口</th>
-              <th>请求 ID</th>
-              <th>地区</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in clientLogs" :key="row.id">
-              <td>{{ formatLogTime(row.created_at) }}</td>
-              <td>{{ row.kind }}</td>
-              <td>{{ row.status || '-' }}</td>
-              <td>
-                {{ row.message }}
-                <small v-if="row.detail" class="ban-reason">{{ row.detail }}</small>
-              </td>
-              <td>{{ row.method }} {{ row.url }}</td>
-              <td>{{ row.rid || '-' }}</td>
-              <td>{{ row.country || '-' }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
     <div v-if="activeTab === 'invites'" class="admin-card">
       <p class="admin-label">邀请码管理</p>
 
@@ -248,8 +203,6 @@ const users = ref([])
 const loading = ref(true)
 const logs = ref([])
 const logsLoading = ref(true)
-const clientLogs = ref([])
-const clientLogsLoading = ref(false)
 const activeTab = ref('users')
 const canManageSuperAdmins = ref(false)
 const banTarget = ref(null)
@@ -367,28 +320,6 @@ const loadLogs = async () => {
   } finally {
     logsLoading.value = false
   }
-}
-
-const loadClientLogs = async () => {
-  if (!currentUser.token) return
-  clientLogsLoading.value = true
-  try {
-    const res = await fetch(`${import.meta.env.VITE_API_URL}/api/admin/client-logs?limit=100`, {
-      headers: { Authorization: `Bearer ${currentUser.token}` }
-    })
-    const result = await res.json()
-    if (!res.ok) throw new Error(result.error || '客户端日志加载失败')
-    clientLogs.value = result.logs || []
-  } catch (error) {
-    showToast(error.message || '客户端日志加载失败', 'error')
-  } finally {
-    clientLogsLoading.value = false
-  }
-}
-
-const openClientLogs = () => {
-  activeTab.value = 'clientLogs'
-  loadClientLogs()
 }
 
 const loadUsers = async () => {

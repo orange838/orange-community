@@ -166,23 +166,3 @@ CREATE TABLE IF NOT EXISTS posts (
   content TEXT NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
-
--- 客户端异常 / 请求失败上报（由 Worker 运行时自动建表，此处留档）
-CREATE TABLE IF NOT EXISTS client_logs (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  kind TEXT NOT NULL,
-  level TEXT,
-  message TEXT,
-  detail TEXT,
-  url TEXT,
-  method TEXT,
-  status INTEGER,
-  rid TEXT,
-  session TEXT,
-  ua TEXT,
-  country TEXT,
-  ip_hash TEXT,
-  user_email TEXT,
-  referer TEXT
-);
