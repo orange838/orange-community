@@ -160,6 +160,7 @@
 </template>
 
 <script setup>
+import { reportClientEvent } from '../lib/clientLog'
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { currentUser } from '../store'
 import { useRoute, useRouter } from 'vue-router'
@@ -368,6 +369,11 @@ const showTurnstileError = (error, message) => {
   if (!detail && code.startsWith('600')) {
     detail = '验证环境未通过 Cloudflare 风险检查，请使用最新版 Chrome/系统浏览器，关闭 VPN 或广告拦截后重试'
   }
+  reportClientEvent('turnstile_error', {
+    message: `Turnstile ${code}`,
+    detail: `${message} | hostname=${window.location.hostname} | env=${navigator.userAgent}`,
+    url: window.location.href
+  })
   turnstileError.value = `${detail || message}（错误码：${code}）`
   currentTurnstileToken.value = ''
 }
