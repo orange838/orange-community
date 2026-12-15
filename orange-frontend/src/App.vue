@@ -734,34 +734,36 @@ const handleLogout = async () => {
     overflow-x: hidden;
   }
 
-  /* 页脚徽章：横排可滑的窄条，不再每块两行文字垂直堆到底部抢内容高度 */
+  /* 页脚徽章：竖排、底部居中、不横滑；底色透明，边框照旧可见 */
   .site-footer {
-    padding: 6px 10px 8px;
+    padding: 6px 10px 10px;
+    flex-direction: column;
     flex-wrap: nowrap;
-    justify-content: flex-start;
-    gap: 8px;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    background-color: transparent;
   }
-
-  .site-footer::-webkit-scrollbar { display: none; }
 
   .site-footer .footer-badge {
     flex: none;
-    padding: 6px 9px;
+    max-width: 100%;
+    padding: 6px 12px;
     gap: 8px;
     border-radius: 10px;
+    background: transparent;
+    box-shadow: none;
   }
 
   .footer-badge .badge-sub { display: none; }
 
   .footer-badge .badge-title {
-    max-width: 210px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 12px;
+    font-size: 11.5px;
+    line-height: 1.35;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    max-width: none;
   }
 
   .footer-badge .badge-tag {
