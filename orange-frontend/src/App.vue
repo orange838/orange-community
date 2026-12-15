@@ -7,7 +7,9 @@
   <div v-else class="app-container">
     <!-- 左侧侧边栏 -->
     <aside class="sidebar">
-      <div class="logo">🍊 橙子社区</div>
+      <!-- 标题 + 导航包一层：桌面竖排，手机横排成一行 -->
+      <div class="sidebar-top">
+        <div class="logo">🍊 橙子社区</div>
       <ul class="nav-menu">
         <li><router-link to="/" active-class="active">首页</router-link></li>
         <li><router-link to="/posts" active-class="active">帖子广场</router-link></li>
@@ -21,6 +23,7 @@
           <router-link to="/admin" active-class="active">后台</router-link>
         </li>
       </ul>
+      </div>
 
       <!-- 侧边栏底部：运行时长 + 仓库链接 -->
       <div class="sidebar-footer">
@@ -83,9 +86,33 @@
       </main>
 
       <!-- 页脚：DigitalPlat FreeDomain 徽章 -->
-      <footer class="site-footer" style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px;">
-        <a data-promo-badge="digitalplat" class="footer-badge" href="https://dashboard.digitalplat.org/signup?ref=AYxV65nOjF" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid #d6dbe7;border-radius:12px;background:#ffffff;color:#0f172a;text-decoration:none;font:500 13px/1.25 -apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei',sans-serif;box-shadow:0 1px 2px rgba(15,23,42,0.06);"><span style="display:inline-flex;align-items:center;justify-content:center;padding:4px 8px;border-radius:9999px;background:#eff6ff;color:#1d4ed8;font:600 11px/1 -apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei',sans-serif;letter-spacing:0.02em;text-transform:uppercase;">DigitalPlat</span><span style="display:flex;flex-direction:column;gap:2px;"><span style="font-weight:600;">本网站由 DigitalPlat FreeDomain 提供支持</span><span style="color:#475569;">来 DigitalPlat 免费领取域名</span></span></a>
-        <a data-promo-badge="tudou" class="footer-badge" href="https://tudouai.cn/r/3n6bl5b" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid #fde68a;border-radius:12px;background:#fffbeb;color:#78350f;text-decoration:none;font:500 13px/1.25 -apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei',sans-serif;box-shadow:0 1px 2px rgba(120,53,15,0.08);"><span style="display:inline-flex;align-items:center;justify-content:center;padding:4px 8px;border-radius:9999px;background:#fde68a;color:#92400e;font:600 11px/1 -apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei',sans-serif;letter-spacing:0.02em;text-transform:uppercase;">土豆公益</span><span style="display:flex;flex-direction:column;gap:2px;"><span style="font-weight:600;">邀请你注册土豆公益</span><span style="color:#92400e;">免费开游戏联机服务器</span></span></a>
+      <footer class="site-footer">
+        <a
+          data-promo-badge="digitalplat"
+          class="footer-badge footer-badge--digitalplat"
+          href="https://dashboard.digitalplat.org/signup?ref=AYxV65nOjF"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span class="badge-tag">DigitalPlat</span>
+          <span class="badge-text">
+            <span class="badge-title">本网站由 DigitalPlat FreeDomain 提供支持</span>
+            <span class="badge-sub">来 DigitalPlat 免费领取域名</span>
+          </span>
+        </a>
+        <a
+          data-promo-badge="tudou"
+          class="footer-badge footer-badge--tudou"
+          href="https://tudouai.cn/r/3n6bl5b"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span class="badge-tag">土豆公益</span>
+          <span class="badge-text">
+            <span class="badge-title">邀请你注册土豆公益</span>
+            <span class="badge-sub">免费开游戏联机服务器</span>
+          </span>
+        </a>
       </footer>
     </div>
 
@@ -422,6 +449,7 @@ const handleLogout = async () => {
 .bare-shell { height: 100vh; height: 100dvh; overflow-y: auto; background: #f7f8fa; -webkit-overflow-scrolling: touch; }
 .app-container { display: flex; height: 100vh; height: 100dvh; overflow: hidden; background-color: #f5f7fa; color: #333; font-family: "Microsoft YaHei", sans-serif; }
 .sidebar { width: 220px; background-color: #fff; border-right: 1px solid #e4e7ed; display: flex; flex-direction: column; padding-top: 20px; }
+.sidebar-top { display: flex; flex-direction: column; }
 .logo { font-size: 22px; font-weight: bold; color: #ff9900; text-align: center; margin-bottom: 30px; }
 .nav-menu { list-style: none; padding: 0; margin: 0; }
 .nav-menu li a { display: block; padding: 15px 25px; text-decoration: none; color: #606266; transition: all 0.3s; cursor: pointer; }
@@ -486,7 +514,42 @@ const handleLogout = async () => {
 .site-footer .footer-badge.is-flown { opacity: 0; transform: translateY(-8px) scale(0.94); pointer-events: none; }
 .site-footer.is-flown-away { opacity: 0; transition: opacity 0.45s ease 0.1s; }
 
-.site-footer { flex: none; display: flex; justify-content: center; align-items: center; padding: 14px 20px 18px; background-color: #f5f7fa; }
+.site-footer { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; padding: 14px 20px 18px; background-color: #f5f7fa; }
+
+/* 页脚徽章：改用类样式，便于窄屏压缩（原先写死在内联 style 里改不动） */
+.footer-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  text-decoration: none;
+  font: 500 13px/1.25 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+.footer-badge--digitalplat { border: 1px solid #d6dbe7; background: #ffffff; color: #0f172a; }
+.footer-badge--tudou {
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  color: #78350f;
+  box-shadow: 0 1px 2px rgba(120, 53, 15, 0.08);
+}
+.footer-badge .badge-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border-radius: 9999px;
+  font: 600 11px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.footer-badge--digitalplat .badge-tag { background: #eff6ff; color: #1d4ed8; }
+.footer-badge--tudou .badge-tag { background: #fde68a; color: #92400e; }
+.footer-badge .badge-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.footer-badge .badge-title { font-weight: 600; }
+.footer-badge--digitalplat .badge-sub { color: #475569; }
+.footer-badge--tudou .badge-sub { color: #92400e; }
 
 .sidebar-footer { margin-top: auto; padding: 14px 25px 18px; border-top: 1px solid #f0f2f5; font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
 .sidebar-footer .uptime { color: #909399; }
@@ -530,23 +593,35 @@ const handleLogout = async () => {
     overflow: hidden;
   }
 
-  /* 手机端：侧栏收成一条紧凑信息头，导航单行横滑，不再铺两行按钮墙 */
+  /* 手机端：侧栏压成“一行标题 + 同一行横滑导航”，不再占掉小半屏 */
   .sidebar {
     width: 100%;
-    padding: 10px 12px 8px;
+    padding: 8px 10px 6px;
     border-right: none;
     border-bottom: 1px solid #e4e7ed;
     flex: none;
+    gap: 0;
+  }
+
+  .sidebar-top {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
   }
 
   .logo {
-    margin: 0 0 8px;
-    font-size: 17px;
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.2;
     text-align: left;
-    padding-left: 2px;
+    padding-left: 0;
+    flex: none;
+    white-space: nowrap;
   }
 
   .nav-menu {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-wrap: nowrap;
     gap: 6px;
@@ -555,10 +630,10 @@ const handleLogout = async () => {
     overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding-bottom: 4px;
-    margin: 0 -12px;
-    padding-left: 12px;
-    padding-right: 12px;
+    padding-bottom: 2px;
+    margin: 0 -4px;
+    padding-left: 4px;
+    padding-right: 4px;
   }
 
   .nav-menu::-webkit-scrollbar { display: none; }
@@ -568,10 +643,10 @@ const handleLogout = async () => {
   }
 
   .nav-menu li a {
-    padding: 7px 11px;
+    padding: 6px 10px;
     border-radius: 8px;
     text-align: center;
-    font-size: 13px;
+    font-size: 12.5px;
     white-space: nowrap;
     border: 1px solid #eef0f4;
   }
@@ -582,20 +657,27 @@ const handleLogout = async () => {
     background-color: #fff7e6;
   }
 
-  /* 底部信息压成一行小字，可用横向滚动，不再垂直堆四行 */
+  /* 底部信息压成一行小字，横向可滑，不再垂直堆四行 */
   .sidebar-footer {
-    margin-top: 6px;
-    padding: 7px 0 0;
+    margin-top: 2px;
+    padding: 4px 0 0;
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    gap: 4px 12px;
-    font-size: 11.5px;
-    line-height: 1.5;
+    gap: 10px;
+    font-size: 11px;
+    line-height: 1.4;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
   }
 
-  .sidebar-footer .uptime {
-    font-size: 11.5px;
+  .sidebar-footer::-webkit-scrollbar { display: none; }
+
+  .sidebar-footer .uptime,
+  .sidebar-footer a {
+    flex: none;
+    font-size: 11px;
   }
 
   .switch-row {
@@ -646,10 +728,45 @@ const handleLogout = async () => {
   }
 
   .content-area {
-    padding: 12px 10px 20px;
+    padding: 12px 10px 16px;
     flex: 1;
     overflow-y: auto;
     overflow-x: hidden;
+  }
+
+  /* 页脚徽章：横排可滑的窄条，不再每块两行文字垂直堆到底部抢内容高度 */
+  .site-footer {
+    padding: 6px 10px 8px;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .site-footer::-webkit-scrollbar { display: none; }
+
+  .site-footer .footer-badge {
+    flex: none;
+    padding: 6px 9px;
+    gap: 8px;
+    border-radius: 10px;
+  }
+
+  .footer-badge .badge-sub { display: none; }
+
+  .footer-badge .badge-title {
+    max-width: 210px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+
+  .footer-badge .badge-tag {
+    padding: 3px 7px;
+    font-size: 10px;
   }
 }
 </style>

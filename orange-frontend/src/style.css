@@ -271,13 +271,17 @@ html.style-glass .box {
 }
 
 @media (max-width: 768px) {
+  /* 手机端：玻璃模式侧栏同样是横向一排，去掉竖屏时多余的右边框 */
+  html.style-glass .app-container .sidebar { border-right: none; }
   html.style-glass .app-container .nav-menu { gap: 6px; }
   html.style-glass .app-container .nav-menu li { margin: 0; flex: 0 0 auto; }
   html.style-glass .app-container .nav-menu li a {
-    padding: 9px 10px;
+    padding: 6px 10px;
     border-radius: 10px;
     text-align: center;
+    white-space: nowrap;
   }
+  html.style-glass .site-footer { background-color: transparent; }
 }
 
 /* ---- 推广链接页：卡片沿用全站玻璃质感 ---- */
