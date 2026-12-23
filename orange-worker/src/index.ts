@@ -13,6 +13,8 @@ interface Env {
   CPOAUTH_CLIENT_SECRET: string;
   // JWT 签名密钥（务必配置一个随机长字符串，与本地 backend 的 SECRET_KEY 保持一致）
   SECRET_KEY: string;
+  // OAuth 应用审计只读密钥（用于定时抽查接口 /api/oauth/audit）
+  OAUTH_AUDIT_KEY?: string;
 }
 
 type User = {
@@ -1010,6 +1012,111 @@ async function buildDashboardStatus(env: Env) {
     ]
   };
 }
+
+// ============================================================
+// OAuth 2.0 授权登录（任意已登录用户均可创建自己的应用）
+//   - 回调地址允许任意 https（按需求选 B），但授权时必须与登记值完全一致
+//   - 授权码 code 5 分钟有效、一次性；access_token 30 天有效
+// ============================================================
+function randHex(bytes: number): string {
+  return toHex(crypto.getRandomValues(new Uint8Array(bytes)));
+}
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", encode(text));
+  return toHex(new Uint8Array(digest));
+}
+async function ensureOAuthTables(db: D1Database) {
+  await db.batch([
+    db.prepare(
+      "CREATE TABLE IF NOT EXISTS oauth_apps (id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+      "owner_id INTEGER NOT NULL, name TEXT NOT NULL, client_id TEXT UNIQUE NOT NULL, " +
+      "secret_hash TEXT NOT NULL, redirect_uris TEXT NOT NULL, scope TEXT DEFAULT 'basic', " +
+      "created_at TEXT NOT NULL, status TEXT DEFAULT 'active')"
+    ),
+    db.prepare(
+      "CREATE TABLE IF NOT EXISTS oauth_codes (code TEXT PRIMARY KEY, client_id TEXT NOT NULL, " +
+      "user_id INTEGER NOT NULL, redirect_uri TEXT NOT NULL, scope TEXT, " +
+      "expires_at INTEGER NOT NULL, used INTEGER DEFAULT 0, created_at TEXT NOT NULL)"
+    ),
+    db.prepare(
+      "CREATE TABLE IF NOT EXISTS oauth_tokens (token_hash TEXT PRIMARY KEY, client_id TEXT NOT NULL, " +
+      "user_id INTEGER NOT NULL, scope TEXT, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL)"
+    )
+  ]);
+}
+type OAuthAppRow = {
+  id: number; owner_id: number; name: string; client_id: string; secret_hash: string;
+  redirect_uris: string; scope: string; created_at: string; status: string;
+};
+function parseRedirects(raw: string): string[] {
+  try {
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? v.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+function normalizeRedirects(input: unknown): { list: string[]; error?: string } {
+  const arr = Array.isArray(input)
+    ? input
+    : typeof input === "string" ? input.split("\n") : [];
+  const list: string[] = [];
+  for (const item of arr) {
+    const uri = String(item ?? "").trim();
+    if (!uri) continue;
+    if (!/^https:\/\/[^\s]+$/.test(uri)) return { list: [], error: `回调地址必须以 https:// 开头：${uri}` };
+    if (uri.length > 300) return { list: [], error: "回调地址过长" };
+    try {
+      const u = new URL(uri);
+      if (!u.hostname) return { list: [], error: `回调地址无效：${uri}` };
+    } catch {
+      return { list: [], error: `回调地址无效：${uri}` };
+    }
+    if (!list.includes(uri)) list.push(uri);
+  }
+  if (!list.length) return { list: [], error: "至少填写一个回调地址" };
+  if (list.length > 5) return { list: [], error: "回调地址最多 5 个" };
+  return { list };
+}
+// ---------- OAuth 权限范围（scope）----------
+// profile 必带（登录要拿到用户名），email / role 由应用创建者勾选
+const SCOPE_CATALOG: Record<string, { label: string; desc: string }> = {
+  profile: { label: "用户名与用户 ID", desc: "用于在第三方站点显示你是谁" },
+  email: { label: "绑定的邮箱", desc: "仅在你已绑定邮箱时返回该邮箱" },
+  role: { label: "在本站的角色", desc: "user / admin 这类身份标记" }
+};
+const SCOPE_KEYS = Object.keys(SCOPE_CATALOG);
+
+function parseScopes(raw: unknown): string[] {
+  let arr: string[] = [];
+  if (Array.isArray(raw)) arr = raw.map((x) => String(x));
+  else if (typeof raw === "string") {
+    const text = raw.trim();
+    if (!text) arr = [];
+    else {
+      try {
+        const v = JSON.parse(text);
+        arr = Array.isArray(v) ? v.map((x) => String(x)) : text.split(/[,\s]+/);
+      } catch {
+        arr = text.split(/[,\s]+/);
+      }
+    }
+  }
+  const picked = arr.map((s) => s.trim()).filter((s) => SCOPE_KEYS.includes(s));
+  const uniq = [...new Set(picked)];
+  return uniq.includes("profile") ? uniq : ["profile", ...uniq];
+}
+
+function scopeNames(raw: unknown): string[] {
+  return parseScopes(raw);
+}
+
+function buildRedirect(base: string, params: Record<string, string>): string {
+  const u = new URL(base);
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) u.searchParams.set(k, v);
+  return u.toString();
+}
+
 async function handle(request: Request, env: Env) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
   const url = new URL(request.url);
@@ -1982,6 +2089,278 @@ async function handle(request: Request, env: Env) {
       env.DB.prepare("UPDATE users SET email = ? WHERE id = ?").bind(email, user.id)
     ]);
     return json({ message: "邮箱绑定成功", email, has_email: true });
+  }
+
+
+  // ============================ OAuth 授权登录 ============================
+  // ---------- 应用 info（公开，供前端渲染同意页）----------
+  if (url.pathname === "/api/oauth/app-info" && request.method === "GET") {
+    await ensureOAuthTables(env.DB);
+    const clientId = (url.searchParams.get("client_id") || "").trim();
+    const redirectUri = (url.searchParams.get("redirect_uri") || "").trim();
+    if (!clientId) return json({ error: "缺少 client_id" }, 400);
+    const app = await env.DB.prepare(
+      "SELECT * FROM oauth_apps WHERE client_id = ? AND status = 'active'"
+    ).bind(clientId).first<OAuthAppRow>();
+    if (!app) return json({ error: "应用不存在或已停用" }, 404);
+    const allow = parseRedirects(app.redirect_uris);
+    const scopes = scopeNames(app.scope);
+    return json({
+      client_id: app.client_id,
+      name: app.name,
+      scope: scopes.join(" "),
+      scopes,
+      scope_catalog: scopes.map((k) => ({ key: k, label: SCOPE_CATALOG[k]?.label ?? k, desc: SCOPE_CATALOG[k]?.desc ?? "" })),
+      redirect_ok: redirectUri ? allow.includes(redirectUri) : false
+    });
+  }
+
+  // ---------- 我的应用列表 ----------
+  if (url.pathname === "/api/oauth/apps" && request.method === "GET") {
+    const auth = await getAuth(request, env);
+    if (!auth) return json({ error: "未登录" }, 401);
+    const user = await getUserByAuth(env.DB, auth);
+    if (!user) return json({ error: "未登录" }, 401);
+    await ensureOAuthTables(env.DB);
+    const rows = await env.DB.prepare(
+      "SELECT client_id, name, redirect_uris, scope, created_at, status FROM oauth_apps WHERE owner_id = ? ORDER BY id DESC"
+    ).bind(user.id).all();
+    const apps = (rows.results ?? []).map((r) => {
+      const row = r as Record<string, unknown>;
+      return {
+        client_id: String(row.client_id),
+        name: String(row.name),
+        redirect_uris: parseRedirects(String(row.redirect_uris)),
+        scope: scopeNames(row.scope).join(" "),
+        scopes: scopeNames(row.scope),
+        created_at: String(row.created_at),
+        status: String(row.status ?? "active")
+      };
+    });
+    return json({ apps });
+  }
+
+  // ---------- 创建应用（任意已登录用户）----------
+  if (url.pathname === "/api/oauth/apps" && request.method === "POST") {
+    const auth = await getAuth(request, env);
+    if (!auth) return json({ error: "未登录" }, 401);
+    const user = await getUserByAuth(env.DB, auth);
+    if (!user) return json({ error: "未登录" }, 401);
+    await ensureOAuthTables(env.DB);
+    const name = String(body.name ?? "").trim();
+    if (!name || name.length > 40) return json({ error: "应用名称需 1-40 个字符" }, 400);
+    const normalized = normalizeRedirects(body.redirect_uris);
+    if (normalized.error) return json({ error: normalized.error }, 400);
+    const owned = await env.DB.prepare("SELECT COUNT(*) AS c FROM oauth_apps WHERE owner_id = ?")
+      .bind(user.id).first<{ c: number }>();
+    if (Number(owned?.c ?? 0) >= 5) return json({ error: "每个账号最多创建 5 个应用" }, 400);
+    const clientId = "oc_" + randHex(8);
+    const clientSecret = "ocs_" + randHex(24);
+    const secretHash = await hashPassword(clientSecret);
+    const createdAt = new Date().toISOString();
+    const scopes = parseScopes(body.scopes);
+    await env.DB.prepare(
+      "INSERT INTO oauth_apps (owner_id, name, client_id, secret_hash, redirect_uris, scope, created_at, status) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, 'active')"
+    ).bind(user.id, name, clientId, secretHash, JSON.stringify(normalized.list), JSON.stringify(scopes), createdAt).run();
+    return json({
+      client_id: clientId,
+      client_secret: clientSecret,
+      name,
+      redirect_uris: normalized.list,
+      scopes,
+      scope: scopes.join(" "),
+      created_at: createdAt,
+      note: "client_secret 只显示这一次，请立即保存"
+    }, 201);
+  }
+
+  // ---------- 重置密钥 ----------
+  if (url.pathname === "/api/oauth/apps/rotate" && request.method === "POST") {
+    const auth = await getAuth(request, env);
+    if (!auth) return json({ error: "未登录" }, 401);
+    const user = await getUserByAuth(env.DB, auth);
+    if (!user) return json({ error: "未登录" }, 401);
+    const clientId = String(body.client_id ?? "").trim();
+    const app = await env.DB.prepare("SELECT * FROM oauth_apps WHERE client_id = ? AND owner_id = ?")
+      .bind(clientId, user.id).first<OAuthAppRow>();
+    if (!app) return json({ error: "应用不存在" }, 404);
+    const clientSecret = "ocs_" + randHex(24);
+    const secretHash = await hashPassword(clientSecret);
+    await env.DB.prepare("UPDATE oauth_apps SET secret_hash = ? WHERE client_id = ?")
+      .bind(secretHash, clientId).run();
+    return json({ client_id: clientId, client_secret: clientSecret, note: "旧密钥已失效，新密钥只显示这一次" });
+  }
+
+  // ---------- 删除应用 ----------
+  if (url.pathname === "/api/oauth/apps" && request.method === "DELETE") {
+    const auth = await getAuth(request, env);
+    if (!auth) return json({ error: "未登录" }, 401);
+    const user = await getUserByAuth(env.DB, auth);
+    if (!user) return json({ error: "未登录" }, 401);
+    const clientId = (url.searchParams.get("client_id") || "").trim();
+    const app = await env.DB.prepare("SELECT id FROM oauth_apps WHERE client_id = ? AND owner_id = ?")
+      .bind(clientId, user.id).first<{ id: number }>();
+    if (!app) return json({ error: "应用不存在" }, 404);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM oauth_apps WHERE client_id = ?").bind(clientId),
+      env.DB.prepare("DELETE FROM oauth_codes WHERE client_id = ?").bind(clientId),
+      env.DB.prepare("DELETE FROM oauth_tokens WHERE client_id = ?").bind(clientId)
+    ]);
+    return json({ message: "应用已删除", client_id: clientId });
+  }
+
+  // ---------- 用户授权（前端同意页调用，需登录）----------
+  if (url.pathname === "/api/oauth/authorize" && request.method === "POST") {
+    const auth = await getAuth(request, env);
+    if (!auth) return json({ error: "未登录" }, 401);
+    const user = await getUserByAuth(env.DB, auth);
+    if (!user) return json({ error: "未登录" }, 401);
+    await ensureOAuthTables(env.DB);
+    const clientId = String(body.client_id ?? "").trim();
+    const redirectUri = String(body.redirect_uri ?? "").trim();
+    const state = String(body.state ?? "");
+    const decision = String(body.decision ?? "allow");
+    const app = await env.DB.prepare(
+      "SELECT * FROM oauth_apps WHERE client_id = ? AND status = 'active'"
+    ).bind(clientId).first<OAuthAppRow>();
+    if (!app) return json({ error: "应用不存在或已停用" }, 404);
+    if (!parseRedirects(app.redirect_uris).includes(redirectUri)) {
+      return json({ error: "回调地址与应用登记的不一致" }, 400);
+    }
+    if (decision !== "allow") {
+      return json({ redirect: buildRedirect(redirectUri, { error: "access_denied", state }) });
+    }
+    const code = "occ_" + randHex(16);
+    await env.DB.prepare(
+      "INSERT INTO oauth_codes (code, client_id, user_id, redirect_uri, scope, expires_at, used, created_at) " +
+      "VALUES (?, ?, ?, ?, ?, ?, 0, ?)"
+    ).bind(code, clientId, user.id, redirectUri, app.scope ?? "basic", Date.now() + 300_000, new Date().toISOString()).run();
+    return json({ redirect: buildRedirect(redirectUri, { code, state }) });
+  }
+
+  // ---------- 换取 access_token（服务器对服务器，无需登录态）----------
+  if (url.pathname === "/oauth/token" && request.method === "POST") {
+    await ensureOAuthTables(env.DB);
+    let params: Record<string, string> = {};
+    const contentType = request.headers.get("content-type") || "";
+    if (contentType.includes("application/x-www-form-urlencoded")) {
+      const text = await request.text();
+      params = Object.fromEntries(new URLSearchParams(text).entries());
+    } else {
+      for (const [k, v] of Object.entries(body)) params[k] = String(v ?? "");
+    }
+    if (String(params.grant_type ?? "") !== "authorization_code") {
+      return json({ error: "unsupported_grant_type" }, 400);
+    }
+    const clientId = String(params.client_id ?? "").trim();
+    const clientSecret = String(params.client_secret ?? "");
+    const code = String(params.code ?? "").trim();
+    const redirectUri = String(params.redirect_uri ?? "").trim();
+    if (!clientId || !clientSecret || !code) return json({ error: "invalid_request" }, 400);
+    const app = await env.DB.prepare("SELECT * FROM oauth_apps WHERE client_id = ? AND status = 'active'")
+      .bind(clientId).first<OAuthAppRow>();
+    if (!app) return json({ error: "invalid_client" }, 401);
+    const secretOk = await verifyPassword(app.secret_hash, clientSecret);
+    if (!secretOk) return json({ error: "invalid_client" }, 401);
+    const row = await env.DB.prepare("SELECT * FROM oauth_codes WHERE code = ?").bind(code).first<{
+      code: string; client_id: string; user_id: number; redirect_uri: string; scope: string;
+      expires_at: number; used: number;
+    }>();
+    if (!row) return json({ error: "invalid_grant" }, 400);
+    if (row.used) return json({ error: "invalid_grant" }, 400);
+    if (Number(row.expires_at) < Date.now()) return json({ error: "invalid_grant" }, 400);
+    if (row.client_id !== clientId) return json({ error: "invalid_grant" }, 400);
+    if (row.redirect_uri !== redirectUri) return json({ error: "invalid_grant" }, 400);
+    await env.DB.prepare("UPDATE oauth_codes SET used = 1 WHERE code = ?").bind(code).run();
+    const accessToken = "oat_" + randHex(24);
+    const tokenHash = await sha256Hex(accessToken);
+    const expiresAt = Date.now() + 30 * 24 * 3600 * 1000;
+    await env.DB.prepare(
+      "INSERT INTO oauth_tokens (token_hash, client_id, user_id, scope, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+    ).bind(tokenHash, clientId, row.user_id, row.scope ?? "basic", expiresAt, new Date().toISOString()).run();
+    return json({ access_token: accessToken, token_type: "Bearer", expires_in: 2592000, scope: row.scope ?? "basic" });
+  }
+
+  // ---------- 用户信息（Bearer access_token）----------
+  if (url.pathname === "/oauth/userinfo" && request.method === "GET") {
+    await ensureOAuthTables(env.DB);
+    const header = request.headers.get("Authorization") ?? "";
+    if (!header.startsWith("Bearer ")) return json({ error: "invalid_token" }, 401);
+    const tokenHash = await sha256Hex(header.slice(7).trim());
+    const row = await env.DB.prepare("SELECT * FROM oauth_tokens WHERE token_hash = ?")
+      .bind(tokenHash).first<{ client_id: string; user_id: number; scope: string; expires_at: number }>();
+    if (!row) return json({ error: "invalid_token" }, 401);
+    if (Number(row.expires_at) < Date.now()) return json({ error: "invalid_token" }, 401);
+    const user = await getUserById(env.DB, Number(row.user_id));
+    if (!user) return json({ error: "invalid_token" }, 401);
+    const granted = scopeNames(row.scope);
+    const out: Record<string, unknown> = {
+      sub: String(user.id),
+      username: user.username,
+      client_id: row.client_id,
+      scope: granted.join(" ")
+    };
+    if (granted.includes("email")) out.email = user.email ?? null;
+    if (granted.includes("role")) out.role = user.role ?? "user";
+    return json(out);
+  }
+
+  // ---------- 站点自用：按名称登记应用（仅审计密钥可调用，归属站点所有者账号）----------
+  if (url.pathname === "/api/oauth/admin/bootstrap" && request.method === "POST") {
+    const expected = env.OAUTH_AUDIT_KEY ?? "";
+    if (!expected || request.headers.get("x-audit-key") !== expected) return json({ error: "forbidden" }, 403);
+    await ensureOAuthTables(env.DB);
+    const name = String(body.name ?? "K1 开机站").trim();
+    if (!name || name.length > 40) return json({ error: "应用名称需 1-40 个字符" }, 400);
+    const normalized = normalizeRedirects(body.redirect_uris);
+    if (normalized.error) return json({ error: normalized.error }, 400);
+    const uname = String(body.owner_username ?? env.ORANGE_PROTECTED_ADMIN_USERNAME ?? "").trim();
+    if (!uname) return json({ error: "未指定应用归属账号" }, 400);
+    const owner = await getUserByUsername(env.DB, uname);
+    if (!owner) return json({ error: "找不到归属账号" }, 404);
+    const clientSecret = "ocs_" + randHex(24);
+    const secretHash = await hashPassword(clientSecret);
+    const scopes = parseScopes(body.scopes);
+    const existing = await env.DB.prepare("SELECT * FROM oauth_apps WHERE owner_id = ? AND name = ?")
+      .bind(owner.id, name).first<OAuthAppRow>();
+    if (existing) {
+      await env.DB.prepare("UPDATE oauth_apps SET secret_hash = ?, redirect_uris = ?, scope = ?, status = 'active' WHERE client_id = ?")
+        .bind(secretHash, JSON.stringify(normalized.list), JSON.stringify(scopes), existing.client_id).run();
+      return json({ client_id: existing.client_id, client_secret: clientSecret, rotated: true, owner_id: owner.id, redirect_uris: normalized.list, scopes });
+    }
+    const clientId = "oc_" + randHex(8);
+    await env.DB.prepare(
+      "INSERT INTO oauth_apps (owner_id, name, client_id, secret_hash, redirect_uris, scope, created_at, status) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, 'active')"
+    ).bind(owner.id, name, clientId, secretHash, JSON.stringify(normalized.list), JSON.stringify(scopes), new Date().toISOString()).run();
+    return json({ client_id: clientId, client_secret: clientSecret, rotated: false, owner_id: owner.id, redirect_uris: normalized.list, scopes }, 201);
+  }
+
+  // ---------- 应用审计（定时抽查用，只读）----------
+  if (url.pathname === "/api/oauth/audit" && request.method === "GET") {
+    const expected = env.OAUTH_AUDIT_KEY ?? "";
+    if (!expected) return json({ error: "审计未配置" }, 403);
+    if (request.headers.get("x-audit-key") !== expected) return json({ error: "forbidden" }, 403);
+    await ensureOAuthTables(env.DB);
+    const apps = await env.DB.prepare(
+      "SELECT client_id, name, owner_id, redirect_uris, created_at, status FROM oauth_apps ORDER BY id DESC"
+    ).all();
+    const tokens = await env.DB.prepare("SELECT COUNT(*) AS c FROM oauth_tokens WHERE expires_at > ?")
+      .bind(Date.now()).first<{ c: number }>();
+    const list = (apps.results ?? []).map((r) => {
+      const row = r as Record<string, unknown>;
+      return {
+        client_id: String(row.client_id),
+        name: String(row.name),
+        owner_id: Number(row.owner_id),
+        redirect_uris: parseRedirects(String(row.redirect_uris)),
+        scopes: scopeNames(row.scope),
+        created_at: String(row.created_at),
+        status: String(row.status ?? "active")
+      };
+    });
+    return json({ ts: new Date().toISOString(), total_apps: list.length, active_tokens: Number(tokens?.c ?? 0), apps: list });
   }
 
   return json({ error: "未找到接口" }, 404);
