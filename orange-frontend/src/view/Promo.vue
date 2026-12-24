@@ -73,9 +73,9 @@ const promos = [
     key: 'minekuai',
     flyFrom: '',
     tag: '麦块云',
-    title: '邀请你注册麦块云：注册即送 10 鱼币',
-    desc: '签到领鱼币，兑换肥鱼会员即可免费调用 DeepSeek、GLM 等大模型 API；同一个账号还有云服务器与算力服务器。',
-    meta: '手机号 + 短信验证码注册 · 通过邀请注册额外送 10 鱼币',
+    title: '邀请你注册麦块云：注册即用，免费调用 DeepSeek 等大模型',
+    desc: '肥鱼会员改为免费：所有账号默认为肥鱼会员，无需签到兑换即可调用全部免费模型；同一个账号还有云服务器与算力服务器。',
+    meta: '手机号 + 短信验证码注册 · 通过邀请注册另送 10 鱼币',
     href: 'https://minekuai.cn/r/A6YPDVZG'
   },
   {
@@ -86,6 +86,15 @@ const promos = [
     desc: '走出出生点，铁路已经在那里了。自动撒站、自动连线、自动架桥钻洞，把整张地图连成能坐车走通的路网。',
     meta: 'Minecraft 1.21.1 · NeoForge 21.1.x · v1.3.0 · GPL-3.0',
     href: 'https://zhtl.cslblog.dpdns.org'
+  },
+  {
+    key: 'classwidgets',
+    flyFrom: '',
+    tag: 'Class Widgets 2',
+    title: 'Class Widgets 2 · 课程表的终极形态',
+    desc: '我自己在用的桌面课程表小组件：实时显示教学进度，浮窗/迷你模式、调休与课程替换都有，还带插件广场和全新课程表编辑器。',
+    meta: '桌面课程表小组件 · 光效新设计 · 插件广场',
+    href: 'https://cw.rinlit.cn/'
   }
 ]
 
