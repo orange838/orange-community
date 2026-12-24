@@ -160,65 +160,6 @@ onBeforeUnmount(() => {
   if (uptimeTimer) clearInterval(uptimeTimer)
 })
 
-// ---- 错题本 SSO 授权（errbook_sso=1&origin=xxx 打开本站）----
-const isSsoMode = ref(false)
-const ssoOrigin = ref('')
-const authAsked = ref(false)
-
-function detectSso() {
-  const p = new URLSearchParams(window.location.search)
-  if (p.get('errbook_sso') !== '1') return false
-  isSsoMode.value = true
-  ssoOrigin.value = p.get('origin') || 'https://aeb.cslblog.dpdns.org'
-  return true
-}
-
-function authorizeToErrbook() {
-  const token = currentUser.token
-  if (!token) return
-  const target = ssoOrigin.value
-  const win = window.opener || window.parent
-  if (win) {
-    win.postMessage({ type: 'errbook-sso', token }, target)
-  }
-  window.close()
-}
-
-function cancelToErrbook() {
-  const target = ssoOrigin.value
-  const win = window.opener || window.parent
-  if (win) {
-    win.postMessage({ type: 'errbook-sso', cancelled: true }, target)
-  }
-  window.close()
-}
-
-async function askAuth() {
-  if (authAsked.value) return
-  authAsked.value = true
-  await checkBanStatus()
-  const info = currentUser.info
-  if (!info) return
-  const ok = await toastRef.value.showConfirm(`是否授权账号「${info.username}」登录 AI 错题本？`)
-  if (ok) authorizeToErrbook()
-  else cancelToErrbook()
-}
-
-function handleSso() {
-  if (!detectSso()) return
-  if (!currentUser.info) {
-    // 未登录：跳转独立登录页，登录成功后由 watch 触发授权
-    router.push('/login?mode=login')
-  } else {
-    askAuth()
-  }
-}
-
-// SSO 模式下，等待用户在弹窗内登录成功后自动询问授权
-watch(currentUser.info, (val) => {
-  if (isSsoMode.value && val && !authAsked.value) askAuth()
-})
-
 // 未绑定邮箱的账号：每次登录成功后提醒一次（常规登录与 SSO/OAuth 均生效）
 // 注意：不能在 watch 里直接 { immediate: true }，因为 Toast 子组件在父组件 mount 后才挂载，
 // immediate 同步触发时 toastRef.value 为 null，showConfirm 会被静默跳过且守卫已置位，永不弹。
@@ -406,7 +347,6 @@ onMounted(() => {
   window.addEventListener('show-toast', handleGlobalToast)
   window.addEventListener('show-alert', handleGlobalAlert)
   window.addEventListener('show-confirm', handleGlobalConfirm)
-  handleSso()
   remindBindEmail()  // Toast 已挂载后再检查一次，处理刷新/已有登录态场景
   checkBanStatus()
 
@@ -455,7 +395,7 @@ const handleLogout = async () => {
 .nav-menu li a { display: block; padding: 15px 25px; text-decoration: none; color: #606266; transition: all 0.3s; cursor: pointer; }
 .nav-menu li a:hover, .nav-menu li a.active { background-color: #fff7e6; color: #ff9900; border-right: 3px solid #ff9900; }
 .main-wrapper { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.top-header { flex: none; height: 60px; background-color: #fff; border-bottom: 1px solid #e4e7ed; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0 30px; }
+.top-header { position: relative; z-index: 20; flex: none; height: 60px; background-color: #fff; border-bottom: 1px solid #e4e7ed; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0 30px; }
 .auth-buttons { display: flex; gap: 10px; align-items: center; }
 .username { font-weight: bold; color: #333; }
 .btn-login, .btn-register, .btn-logout { padding: 8px 20px; border-radius: 20px; border: none; cursor: pointer; font-size: 14px; }
