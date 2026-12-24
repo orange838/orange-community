@@ -452,7 +452,7 @@ const handleLogout = async () => {
 .content-area { flex: 1; padding: 30px; overflow-y: auto; }
 .site-footer .footer-badge { transition: opacity 0.42s ease, transform 0.42s ease; }
 .site-footer .footer-badge.is-flown { opacity: 0; transform: translateY(-8px) scale(0.94); pointer-events: none; }
-.site-footer.is-flown-away { opacity: 0; transition: opacity 0.45s ease 0.1s; }
+.site-footer.is-flown-away { display: none; }
 
 .site-footer { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; padding: 14px 20px 18px; background-color: #f5f7fa; }
 
