@@ -16,7 +16,7 @@
           <h3>新建应用</h3>
           <div class="field">
             <label>应用名称</label>
-            <input v-model="form.name" maxlength="40" placeholder="例如：K1 开机站（1-40 字）" />
+            <input v-model="form.name" maxlength="40" placeholder="例如：AI 错题本（1-40 字）" />
           </div>
           <div class="field">
             <label>回调地址</label>
