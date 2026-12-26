@@ -9,7 +9,7 @@
     <aside class="sidebar">
       <!-- 标题 + 导航包一层：桌面竖排，手机横排成一行 -->
       <div class="sidebar-top">
-        <div class="logo"><img class="logo-icon" src="/orange.svg" alt="" aria-hidden="true" />橙子社区</div>
+        <div class="logo"><img class="logo-icon" src="/orange.png" alt="" aria-hidden="true" />橙子社区</div>
       <ul class="nav-menu">
         <li><router-link to="/" active-class="active">首页</router-link></li>
         <li><router-link to="/posts" active-class="active">帖子广场</router-link></li>
@@ -391,7 +391,7 @@ const handleLogout = async () => {
 .sidebar { width: 220px; background-color: #fff; border-right: 1px solid #e4e7ed; display: flex; flex-direction: column; padding-top: 20px; }
 .sidebar-top { display: flex; flex-direction: column; }
 .logo { font-size: 22px; font-weight: bold; color: #ff9900; text-align: center; margin-bottom: 30px; }
-.logo-icon { width: 1em; height: 1em; vertical-align: -0.12em; margin-right: 3px; display: inline-block; }
+.logo-icon { width: auto; height: 1.15em; vertical-align: -0.2em; margin-right: 3px; display: inline-block; }
 .nav-menu { list-style: none; padding: 0; margin: 0; }
 .nav-menu li a { display: block; padding: 15px 25px; text-decoration: none; color: #606266; transition: all 0.3s; cursor: pointer; }
 .nav-menu li a:hover, .nav-menu li a.active { background-color: #fff7e6; color: #ff9900; border-right: 3px solid #ff9900; }
