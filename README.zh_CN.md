@@ -1,5 +1,7 @@
 # CSL 个人博客 - 橙子社区
 
+[English](./README.md) | **简体中文**
+
 <p align="center">
   <a href="./LICENSE"><img alt="License: PolyForm Noncommercial 1.0.0" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-2f6f4e?style=flat-square&logo=github"></a>
 </p>
