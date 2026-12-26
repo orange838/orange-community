@@ -12,11 +12,28 @@ Welcome to the **Orange Community** repository, the codebase for CSL's personal 
 
 Orange Community combines technical articles, personal notes, and community features in a separated frontend and backend architecture.
 
+## Links
+
+- Website: <https://cslblog.dpdns.org>
+- Monitoring dashboard: <https://dash.cslblog.dpdns.org>
+- AI Error Book (signs in with Orange Community OAuth): <https://aeb.cslblog.dpdns.org>
+
+## Features
+
+- Community home feed, posts, task center, announcements, and promo links
+- Account system with email verification, sign-in, invite codes, and system messages
+- OAuth 2.0 provider: developers can register apps so third-party sites can sign in with Orange Community accounts (`/oauth/authorize`, `/oauth/token`, `/oauth/userinfo`)
+- Developer portal and admin dashboard
+- Cloudflare Turnstile bot protection
+
+
 ## Technology
 
-- Frontend: Vue.js
+- Frontend: Vue.js (Vite), hosted on Cloudflare Pages
 - API: Cloudflare Workers with TypeScript
 - Database: Cloudflare D1
+- Email verification: Resend
+- Bot protection: Cloudflare Turnstile
 - Compatibility backend: Python FastAPI and SQLite
 - Monitoring dashboard: static HTML, CSS, and JavaScript
 
@@ -57,7 +74,7 @@ is unmodified, so the repository shows "PolyForm Noncommercial License 1.0.0" in
   license, or **(b)** obtain a written commercial license. Only a written commercial
   license may allow removing the attribution.
 - **Attribution is mandatory** — keep the copyright notice and the visible
-  "Powered by Orange Community" credit described in [`NOTICE`](./NOTICE).
+  `Powered by 橙子社区（Orange Community）— https://github.com/orange838/orange-community` credit described in [`NOTICE`](./NOTICE).
 - **Organizations** — schools, charities and government bodies are **not** granted
   blanket permission; what counts is the actual purpose of use.
 

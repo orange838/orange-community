@@ -12,11 +12,28 @@
 
 橙子社区集成技术分享、个人随笔和社区互动功能，采用前后端分离架构，提供稳定的社区服务。
 
+## 相关地址
+
+- 站点：<https://cslblog.dpdns.org>
+- 监控看板：<https://dash.cslblog.dpdns.org>
+- AI 错题本（使用橙子社区 OAuth 登录）：<https://aeb.cslblog.dpdns.org>
+
+## 主要功能
+
+- 社区首页动态、帖子广场、任务中心、公告与推广链接
+- 账号体系：邮箱验证码、登录、邀请码、系统消息
+- OAuth 2.0 授权服务：开发者可创建应用，让第三方站点用橙子社区账号登录（`/oauth/authorize`、`/oauth/token`、`/oauth/userinfo`）
+- 开发者中心与管理后台
+- Cloudflare Turnstile 人机验证保护
+
+
 ## 技术栈
 
-- 前端：Vue.js
+- 前端：Vue.js（Vite），部署在 Cloudflare Pages
 - API：Cloudflare Workers（TypeScript）
 - 数据库：Cloudflare D1
+- 邮件验证码：Resend
+- 人机验证：Cloudflare Turnstile
 - 兼容后端：Python FastAPI + SQLite
 - 监控看板：HTML、CSS 和 JavaScript
 
@@ -51,7 +68,7 @@
 
 - **非商业用途**：可自由使用、运行、修改、分发（含修改版），**不要求公开你的修改**，也不用付费。
 - **商业用途（二选一）**：① 把修改版以相同许可公开；② 取得书面商业授权。只有商业授权才可能允许去除署名。
-- **署名必须保留**：版权声明与页脚可见的「Powered by 橙子社区」标注，具体见 [`NOTICE`](./NOTICE)。
+- **署名必须保留**：版权声明与页脚可见的 `Powered by 橙子社区（Orange Community）— https://github.com/orange838/orange-community` 标注，具体见 [`NOTICE`](./NOTICE)。
 - **非商业组织不放行**：学校、公益组织、政府机构不因身份自动获得授权，按**实际用途**判断。
 
 如果你是个修改了本项目的个人用户，我们很希望你把改动以相同许可公开——但这只是请求，
