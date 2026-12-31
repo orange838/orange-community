@@ -1,0 +1,22 @@
+# 橙子社区 robots.txt
+# 站点自有规则：允许主流搜索引擎抓取公开页面，屏蔽后台/个人中心/OAuth 流程路径。
+
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /profile
+Disallow: /oauth/
+
+User-agent: Baiduspider
+Allow: /
+
+User-agent: Bytespider
+Allow: /
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+Sitemap: https://www.cslblog.dpdns.org/sitemap.xml

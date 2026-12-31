@@ -3,8 +3,8 @@
     <div class="box">
       <h3>{{ message }}</h3>
       <p v-if="errorText" class="err">{{ errorText }}</p>
-      <a href="#/checkin" v-if="!errorText">正在跳转…</a>
-      <a href="#/" v-else>返回首页</a>
+      <a href="/tasks" v-if="!errorText">正在跳转…</a>
+      <a href="/" v-else>返回首页</a>
     </div>
   </div>
 </template>

@@ -2,19 +2,64 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    
+
+    <title>橙子社区 - CSL 个人博客与技术社区</title>
+    <meta name="description" content="橙子社区是 CSL 的个人博客与技术社区，记录技术分享、个人随笔与日常开发，设有帖子广场、签到任务与开放应用，也提供 K1 我的世界公益服入口。" />
+    <meta name="author" content="CSL" />
+    <link rel="canonical" href="https://www.cslblog.dpdns.org/" />
+
+    <meta property="og:site_name" content="橙子社区" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="橙子社区 - CSL 个人博客与技术社区" />
+    <meta property="og:description" content="CSL 的个人博客与技术社区：技术分享、个人随笔、帖子广场与开放应用。" />
+    <meta property="og:url" content="https://www.cslblog.dpdns.org/" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="橙子社区 - CSL 个人博客与技术社区" />
+    <meta name="twitter:description" content="CSL 的个人博客与技术社区：技术分享、个人随笔、帖子广场与开放应用。" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://www.cslblog.dpdns.org/#website",
+            "name": "橙子社区",
+            "alternateName": "CSL 个人博客",
+            "url": "https://www.cslblog.dpdns.org/",
+            "inLanguage": "zh-CN",
+            "description": "CSL 的个人博客与技术社区：技术分享、个人随笔、帖子广场与开放应用。"
+          },
+          {
+            "@type": "Person",
+            "@id": "https://www.cslblog.dpdns.org/#person",
+            "name": "CSL",
+            "url": "https://www.cslblog.dpdns.org/",
+            "description": "橙子社区站长，记录技术与日常。"
+          }
+        ]
+      }
+    </script>
+
     <!-- ⚠️ 必须加上这一行：引入 Cloudflare Turnstile 官方脚本 -->
     <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-    
-    <title>橙子社区</title>
 
     <!-- 首屏主题脚本放独立文件：这样 CSP 的 script-src 不需要 unsafe-inline -->
     <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="app"></div>
+    <noscript>
+      <div style="padding:24px;font-family:system-ui,sans-serif;line-height:1.7">
+        <h1>橙子社区</h1>
+        <p>橙子社区是 CSL 的个人博客与技术社区，包含技术分享、个人随笔、帖子广场与开放应用。</p>
+        <p>当前浏览器未启用 JavaScript，社区交互不可用；如需浏览帖子内容，请在启用 JavaScript 后访问
+          <a href="https://www.cslblog.dpdns.org/posts">帖子广场</a>。</p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

@@ -107,7 +107,7 @@ function scopeText(scopes) {
 }
 
 function goLogin() {
-  router.push(`/login?mode=login&next=${encodeURIComponent('/#/dev')}`)
+  router.push(`/login?mode=login&next=${encodeURIComponent('/dev')}`)
 }
 
 async function load() {

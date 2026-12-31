@@ -90,8 +90,8 @@ onMounted(async () => {
 })
 
 function goLogin() {
-  const here = `/#/oauth/authorize?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}`
-  location.href = `/#/login?next=${encodeURIComponent(here)}`
+  const here = `/oauth/authorize?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}`
+  location.href = `/login?next=${encodeURIComponent(here)}`
 }
 
 // 取消/拒绝：直接带 access_denied 回到应用，不用再点第二遍
